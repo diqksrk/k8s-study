@@ -15,14 +15,14 @@
 
 오늘 새로 받는 것은 이 실습 가이드뿐입니다. **1회차에 푼 `k8s-study` 폴더와 접속 파일을 그대로 씁니다.** 2회차 실습 파일도 그 폴더에 이미 들어 있고, 사람마다 다른 주소 자리만 `__HOST__` 로 비어 있습니다. ① 에서 이 자리를 내 주소로 채웁니다.
 
-내 주소는 `<내 아이디>.52-78-167-165.sslip.io` 입니다. 아이디는 접속 파일의 칸 이름 `k8s-study-<아이디>` 에서 읽으므로, 명령은 누구나 같습니다. 이름이나 아이디를 바꿔 칠 곳은 없습니다.
+내 주소는 `<내 아이디>.54-116-91-235.sslip.io` 입니다. 아이디는 접속 파일의 칸 이름 `k8s-study-<아이디>` 에서 읽으므로, 명령은 누구나 같습니다. 이름이나 아이디를 바꿔 칠 곳은 없습니다.
 
 | 아이디 | 내 주소 |
 |---|---|
-| host | `host.52-78-167-165.sslip.io` |
-| user1 | `user1.52-78-167-165.sslip.io` |
-| user2 | `user2.52-78-167-165.sslip.io` |
-| user3 | `user3.52-78-167-165.sslip.io` |
+| host | `host.54-116-91-235.sslip.io` |
+| user1 | `user1.54-116-91-235.sslip.io` |
+| user2 | `user2.54-116-91-235.sslip.io` |
+| user3 | `user3.54-116-91-235.sslip.io` |
 
 1회차에 오지 않아 `k8s-study` 폴더가 없으면, 1:1 로 받은 `k8s-study.zip` 을 1회차 가이드 실습 0 대로 먼저 풉니다.
 
@@ -36,7 +36,7 @@
 cd $HOME\k8s-study
 $env:KUBECONFIG = "$HOME\k8s-study\kubeconfig"
 $ns = kubectl config view --minify -o jsonpath="{..namespace}"
-$h = ($ns -replace "^k8s-study-", "") + ".52-78-167-165.sslip.io"
+$h = ($ns -replace "^k8s-study-", "") + ".54-116-91-235.sslip.io"
 $f = (Get-ChildItem labs, solutions -Recurse -Filter *.yaml | Select-String -List __HOST__).Path
 foreach ($p in $f) { [IO.File]::WriteAllText($p, ([IO.File]::ReadAllText($p) -replace "__HOST__", $h)) }
 findstr "host:" labs\06-ingress\ingress.yaml
@@ -47,7 +47,7 @@ findstr "host:" labs\06-ingress\ingress.yaml
 ```bash
 cd ~/k8s-study
 export KUBECONFIG=~/k8s-study/kubeconfig
-h=$(kubectl config view --minify -o jsonpath='{..namespace}' | sed 's/^k8s-study-//').52-78-167-165.sslip.io
+h=$(kubectl config view --minify -o jsonpath='{..namespace}' | sed 's/^k8s-study-//').54-116-91-235.sslip.io
 grep -rl --include='*.yaml' __HOST__ labs solutions | xargs sed -i '' "s/__HOST__/$h/g"
 grep host: labs/06-ingress/ingress.yaml
 ```
@@ -56,10 +56,10 @@ grep host: labs/06-ingress/ingress.yaml
 
 ```text
 PS> findstr "host:" labs\06-ingress\ingress.yaml
-    - host: user1.52-78-167-165.sslip.io       ← 내 아이디 . 52-78-167-165 . sslip.io
+    - host: user1.54-116-91-235.sslip.io       ← 내 아이디 . 54-116-91-235 . sslip.io
 ```
 
-**확인** — host: 뒤가 내 아이디.52-78-167-165.sslip.io 면 됩니다(아이디는 host · user1 · user2 · user3). 두 번 쳐도 괜찮습니다.
+**확인** — host: 뒤가 내 아이디.54-116-91-235.sslip.io 면 됩니다(아이디는 host · user1 · user2 · user3). 두 번 쳐도 괜찮습니다.
 
 **막히면** — Windows: `__HOST__` 그대로면 첫 줄 cd 를 빠뜨린 것 · k8s-study 폴더가 없으면(1회차에 안 왔으면) 1:1 로 받은 압축을 먼저 풉니다. Mac: `__HOST__` 그대로면 첫 줄 cd 를 빠뜨린 것 · k8s-study 폴더가 없으면(1회차에 안 왔으면) 1:1 로 받은 압축을 먼저 풉니다.
 
@@ -127,7 +127,7 @@ PS> kubectl apply -f labs/06-ingress/ingress.yaml
 ingress.networking.k8s.io/demo created
 PS> kubectl get ingress demo
 NAME   CLASS     HOSTS                        ADDRESS                                     PORTS   AGE
-demo   traefik   user1.52-78-167-165.sslip.io     a0a8fc….elb.ap-northeast-2.amazonaws.com    80      9s
+demo   traefik   user1.54-116-91-235.sslip.io     ac990d….elb.ap-northeast-2.amazonaws.com    80      9s
 ```
 
 **확인** — HOSTS 가 내 주소, ADDRESS 가 입구(NLB)입니다. HOSTS 값은 사람마다 다르고, 다음 단계부터 이 값을 복사해 씁니다.
@@ -148,9 +148,9 @@ for i in {1..4}; do curl -s http://<HOSTS 값>/pod; done         # Mac
 나와야 할 화면 (예시)
 
 ```text
-PS> curl.exe -s http://user1.52-78-167-165.sslip.io/
+PS> curl.exe -s http://user1.54-116-91-235.sslip.io/
 pod      : demo-765c687f8d-9tclb        version  : 1.0   …  (화면에서는 일곱 줄)
-PS> 1..4 | ForEach-Object { curl.exe -s http://user1.52-78-167-165.sslip.io/pod }
+PS> 1..4 | ForEach-Object { curl.exe -s http://user1.54-116-91-235.sslip.io/pod }
 demo-765c687f8d-9tclb
 demo-765c687f8d-gxf5v
 demo-765c687f8d-j92cp
@@ -177,10 +177,10 @@ curl.exe -s http://<HOSTS 값>/                     # 원래 주소는 그대로
 ```text
 PS> kubectl get ingress demo
 NAME   CLASS     HOSTS                                                   ADDRESS     PORTS   AGE
-demo   traefik   user1.52-78-167-165.sslip.io,v2.user1.52-78-167-165.sslip.io     a0a8fc…     80      3m
-PS> curl.exe -s http://v2.user1.52-78-167-165.sslip.io/
+demo   traefik   user1.54-116-91-235.sslip.io,v2.user1.54-116-91-235.sslip.io     ac990d…     80      3m
+PS> curl.exe -s http://v2.user1.54-116-91-235.sslip.io/
 pod      : demo-v2-6c9f7d8b4-k2m4p        version  : 2.0  (화면에서는 두 줄)
-PS> curl.exe -s http://user1.52-78-167-165.sslip.io/
+PS> curl.exe -s http://user1.54-116-91-235.sslip.io/
 pod      : demo-765c687f8d-j92cp          version  : 1.0
 ```
 
@@ -202,12 +202,12 @@ curl.exe -s http://<HOSTS 값>/pod                  # 열어 둔 길은 그대�
 나와야 할 화면 (예시)
 
 ```text
-PS> curl.exe -sI http://user1.52-78-167-165.sslip.io/actuator/env
+PS> curl.exe -sI http://user1.54-116-91-235.sslip.io/actuator/env
 HTTP/1.1 200 OK
 PS> kubectl apply -f labs/06-ingress/ingress-safe.yaml
-PS> curl.exe -sI http://user1.52-78-167-165.sslip.io/actuator/env
+PS> curl.exe -sI http://user1.54-116-91-235.sslip.io/actuator/env
 HTTP/1.1 404 Not Found
-PS> curl.exe -s http://user1.52-78-167-165.sslip.io/pod
+PS> curl.exe -s http://user1.54-116-91-235.sslip.io/pod
 demo-765c687f8d-gxf5v
 ```
 
@@ -228,12 +228,12 @@ kubectl get ingress                               # 두 줄을 칸마다 비교�
 나와야 할 화면 (예시)
 
 ```text
-PS> curl.exe -sI http://broken.user1.52-78-167-165.sslip.io/
+PS> curl.exe -sI http://broken.user1.54-116-91-235.sslip.io/
 HTTP/1.1 404 Not Found
 PS> kubectl get ingress
 NAME          CLASS     HOSTS                               ADDRESS     PORTS   AGE
-demo          traefik   user1.52-78-167-165.sslip.io            a0a8fc…     80      20m
-demo-broken   <none>    broken.user1.52-78-167-165.sslip.io                 80      9s
+demo          traefik   user1.54-116-91-235.sslip.io            ac990d…     80      20m
+demo-broken   <none>    broken.user1.54-116-91-235.sslip.io                 80      9s
 ```
 
 **확인** — 원인을 찾아 ingress-broken.yaml 을 고치고 다시 apply 합니다. 같은 curl 이 200 OK 면 성공.
@@ -254,7 +254,7 @@ kubectl get ingress,deploy
 ```text
 PS> kubectl get ingress,deploy
 NAME                             CLASS     HOSTS                        ADDRESS     PORTS   AGE
-ingress.networking.k8s.io/demo   traefik   user1.52-78-167-165.sslip.io     a0a8fc…     80      12m
+ingress.networking.k8s.io/demo   traefik   user1.54-116-91-235.sslip.io     ac990d…     80      12m
 NAME                   READY   UP-TO-DATE   AVAILABLE   AGE
 deployment.apps/demo   3/3     3            3           20m
 ```
