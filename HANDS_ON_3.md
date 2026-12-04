@@ -1,70 +1,69 @@
 # 실습 가이드 — 쿠버네티스 스터디 3회차
 
-2회차까지 만든 내 칸 · 내 앱(demo)에 이어서, 앱이 일하는지 묻고(프로브), 파드가 갈 노드를 고르고(스케줄링), 지난 일을 보고(로그 · 모니터링), git 으로 배포합니다(Argo CD). 실습 번호는 2회차에 이어서 11번부터입니다. 실습마다 일부러 망가뜨린 단계(고장)가 있습니다. 원인을 찾아 고쳐 보세요.
+2회차까지 만든 내 칸 · 내 앱(demo)에 이어서, 앱이 일하는지 묻고(프로브), 파드가 갈 노드를 고르고(스케줄링), 지난 일을 봅니다(로그 · 모니터링). 실습 번호는 11 · 12 · 13 · 16 입니다. git 으로 배포하기(실습 14)와 조금씩 바꾸기(실습 15)는 4회차입니다. 실습마다 일부러 망가뜨린 단계(고장)가 있습니다. 원인을 찾아 고쳐 보세요.
 
 | 실습 | 폴더 | 하는 일 |
 |---|---|---|
-| 0. 준비 | — | 계정 파일 저장, 2회차 끝 모습으로 맞추기, 지켜보기 켜기 |
+| 0. 준비 | — | 내 주소 확인, 2회차 끝 모습으로 맞추기, 지켜보기 켜기 |
 | 11. 프로브 · 끊김 없는 교체 | `labs/11-probe` | readiness, 고장 9, FAIL 없이 2.0 으로, 고장 10, startupProbe |
 | 12. 스케줄링 | `labs/12-schedule` | 노드 라벨, AZ 마다 하나씩, 고장 11 · 12 (갈 곳 없는 파드 · 들어갈 수 없는 노드) |
-| 13. 로그 · 모니터링 | `labs/13-observe` | 지금 로그 · 죽기 전 로그, 이벤트, Grafana, Loki 로그 대시보드, 대시보드 없이 찾기(Drilldown), 숫자 쿼리와 알림(Grafana) |
-| 14. GitOps — Argo CD | `labs/14-gitops` | 헬름 값 파일을 브라우저로 커밋해 배포, git 으로 되돌리기, 고장 13 |
+| 13. 로그 · 모니터링 | `labs/13-observe` | 지금 로그 · 죽기 전 로그, 이벤트, Grafana, Loki 로그 대시보드, 대시보드 없이 찾기(Drilldown), 숫자 쿼리와 알림, 모아서 묻기(Grafana) |
 | 16. 종합 수리 | `labs/16-fix-it` | 밖에서 열리지 않는 shop 고치기 (힌트 없음) |
 
 ## 실습 0. 준비
 
-압축은 새로 받지 않습니다. 1회차에 푼 `k8s-study` 폴더와 접속 파일을 그대로 씁니다(3회차 실습 파일도 이미 들어 있고, 내 주소는 2회차 실습 0 ① 에서 채웠습니다). 새로 받는 것은 **내 계정 파일 `accounts.txt`** 하나(1:1 메시지 · Gitea · Argo CD 아이디와 비밀번호)와 이 실습 가이드입니다.
+오늘은 새로 받을 파일이 없습니다. 앞 회차에 쓰던 `k8s-study` 폴더와 접속 파일을 그대로 씁니다(3회차 실습 파일도 이미 들어 있습니다). 받는 것은 이 실습 가이드뿐입니다.
 
-`accounts.txt` 는 **다운로드 폴더**에 저장합니다. 명령은 누구나 같습니다. 이름이나 아이디를 바꿔 칠 곳은 없습니다. 1 · 2회차에 오지 않아 `k8s-study` 폴더가 없으면, 1:1 로 받은 압축을 1회차 가이드 실습 0 대로 먼저 풉니다.
+① 은 2회차 시작 때와 같은 '내 주소 채우기' 줄입니다. 2회차에 했으면 아무것도 바뀌지 않고, 빠졌으면 이때 내 주소가 채워집니다. 명령은 누구나 같습니다. 앞 회차에 오지 않아 `k8s-study` 폴더가 없으면, 1:1 로 받은 압축을 1회차 가이드 실습 0 대로 먼저 풉니다.
 
-### ① 계정 파일 저장
+### ① 내 주소 확인
 
-내 PC 에 맞는 칸 하나만 합니다. 받은 `accounts.txt` 를 실습 폴더로 옮깁니다. 다시 쳐도 괜찮습니다.
+내 PC 에 맞는 칸 하나만 합니다. 다시 쳐도 괜찮습니다.
 
 **Windows** — PowerShell 에서 한 줄씩:
 
 ```powershell
 cd $HOME\k8s-study
-Move-Item "$HOME\Downloads\accounts.txt" . -Force
 $env:KUBECONFIG = "$HOME\k8s-study\kubeconfig"
-kubectl get pods
-Test-Path accounts.txt
+$ns = kubectl config view --minify -o jsonpath="{..namespace}"
+$h = ($ns -replace "^k8s-study-", "") + ".54-116-91-235.sslip.io"
+$f = (Get-ChildItem labs, solutions -Recurse -Filter *.yaml | Select-String -List __HOST__).Path
+foreach ($p in $f) { [IO.File]::WriteAllText($p, ([IO.File]::ReadAllText($p) -replace "__HOST__", $h)) }
+findstr "host:" labs\16-fix-it\shop.yaml
 ```
 
 **Mac** — 터미널에서 한 줄씩:
 
 ```bash
 cd ~/k8s-study
-mv -f ~/Downloads/accounts.txt .
 export KUBECONFIG=~/k8s-study/kubeconfig
-kubectl get pods
-ls accounts.txt
+h=$(kubectl config view --minify -o jsonpath='{..namespace}' | sed 's/^k8s-study-//').54-116-91-235.sslip.io
+grep -rl --include='*.yaml' __HOST__ labs solutions | xargs sed -i '' "s/__HOST__/$h/g"
+grep host: labs/16-fix-it/shop.yaml
 ```
 
 나와야 할 화면 (예시)
 
 ```text
-PS> kubectl get pods  →  curl   1/1   Running   0   13d     ← 2회차에서 남긴 것 (처음이면 No resources found)
-PS> Test-Path accounts.txt
-True
+PS> findstr "host:" labs\16-fix-it\shop.yaml
+    - host: shop.user1.54-116-91-235.sslip.io       ← shop . 내 아이디 . 54-116-91-235 . sslip.io
 ```
 
-**확인** — 파드 목록(또는 No resources found)이 나오고 마지막 줄이 True 면 됩니다. 비밀번호는 이어서 엽니다.
+**확인** — host: 뒤가 shop.내 아이디.54-116-91-235.sslip.io 면 됩니다. 2회차에 했으면 아무것도 안 바뀝니다.
 
-**막히면** — Windows: 파일을 못 찾으면 다운로드 폴더의 파일 이름을 봅니다(accounts (1).txt 등) · k8s-study 폴더가 없으면 받은 압축부터 풉니다. Mac: 파일을 못 찾으면 다운로드 폴더의 파일 이름을 봅니다(accounts (1).txt 등) · k8s-study 폴더가 없으면 받은 압축부터 풉니다.
+**막히면** — Windows: __HOST__ 그대로면 첫 줄 cd 를 빠뜨린 것 · k8s-study 폴더가 없으면(앞 회차에 안 왔으면) 1:1 로 받은 압축을 먼저 풉니다. Mac: __HOST__ 그대로면 첫 줄 cd 를 빠뜨린 것 · k8s-study 폴더가 없으면(앞 회차에 안 왔으면) 1:1 로 받은 압축을 먼저 풉니다.
 
 실습 명령은 전부 **이 폴더(`k8s-study`) 맨 위**에서 칩니다. `labs` 안으로 더 들어가지 않습니다. 새 창 · 새 탭을 열면 `cd ~/k8s-study` 부터 칩니다.
 
 ### ② 2회차 끝 모습으로 맞추기
 
-demo 1.0 × 3 · 서비스 · 입구 · curl 파드만 남게 맞추고, 내 계정 파일을 엽니다.
+demo 1.0 × 3 · 서비스 · 입구 · curl 파드만 남게 맞춥니다.
 
 ```powershell
 cd ~/k8s-study                                      # 오늘 명령도 전부 이 폴더에서
 kubectl delete -f labs/07-volume -f labs/08-hpa -f labs/10-fix-it --ignore-not-found
 kubectl apply -f labs/09-rollout/deployment.yaml -f solutions/03-service -f solutions/06-ingress
 kubectl get deploy,svc,ingress,pods
-cat accounts.txt                                    # Gitea · Argo CD 아이디 · 비밀번호 (나만 봄)
 ```
 
 나와야 할 화면 (예시)
@@ -73,13 +72,11 @@ cat accounts.txt                                    # Gitea · Argo CD 아이디
 PS> kubectl get deploy,svc,ingress,pods
 deployment.apps/demo   3/3     3            3           20s
 service/demo           ClusterIP   10.100.183.126   <none>   80/TCP   13d
-ingress.networking.k8s.io/demo   traefik   host.52-78-167-165.sslip.io    a0a8fc…   80   6d
+ingress.networking.k8s.io/demo   traefik   host.54-116-91-235.sslip.io    ac990d…   80   6d
 pod/curl                    1/1     Running   0          13d
-PS> cat accounts.txt
-  아이디     host                ← 사람마다 다름
 ```
 
-**확인** — demo 3/3 · service demo · ingress demo · curl 이 보이고, 계정 파일에 내 아이디 · 비밀번호가 있으면 됩니다.
+**확인** — demo 3/3 · service demo · ingress demo · curl 이 보이면 됩니다.
 
 **막히면** — not found 는 괜찮음 · delete 가 30초쯤 멈추면 디스크를 지우는 중 · 'path does not exist' 면 cd ~/k8s-study.
 
@@ -107,7 +104,7 @@ version  : 1.0
 
 - 터미널은 Windows 는 **Windows Terminal + PowerShell**, Mac 은 기본 **터미널**입니다. 새 탭은 Windows `Ctrl+Shift+T`, Mac `Cmd+T`. 새 탭은 `cd ~/k8s-study` 부터 칩니다.
 - YAML 의 `# TODO` 줄은 VS Code 같은 편집기로 고칩니다(메모장은 들여쓰기가 깨지기 쉽습니다).
-- 브라우저 주소(Grafana · Argo CD · Gitea)는 누구나 같습니다. 아이디 · 비밀번호만 `accounts.txt` 에서 봅니다.
+- 브라우저 주소(Grafana)는 누구나 같고, 로그인 없이 봅니다.
 - 내 PC 에서 curl 을 칠 때 Windows 는 **`curl.exe`**, Mac 은 `curl` 입니다. 명령 칸에 `# Windows · Mac 은 curl` 이라고 적힌 줄은 Mac 에서 `curl.exe` 를 `curl` 로 바꿔 칩니다.
 - 명령 칸은 **한 줄씩** 칩니다. 작은따옴표(`'`)는 그대로 둡니다.
 
@@ -254,7 +251,7 @@ slow-7c9d8f6b4-m3p8z    150m         140Mi       ← 막 뜬 직후 · 한도에
 
 ### 정리 — 실습 12 로 넘어가기 전에
 
-탭 ① 의 반복은 Ctrl+C 로 끕니다(실습 14 에서 다시 켭니다). 남은 것을 봅니다.
+탭 ① 의 반복은 Ctrl+C 로 끕니다. 남은 것을 봅니다.
 
 ```powershell
 kubectl get deploy
@@ -414,7 +411,7 @@ slow-broken-6d9f7c8b5-x2kq7   0/1     CrashLoopBackOff   9          14m
 
 ## 실습 13. 로그 · 모니터링 — `labs/13-observe`
 
-실습 11 에서 다시 시작을 반복한 slow-broken 과 CPU 에 눌린 slow 를 다시 봅니다. 지금 로그 · 죽기 전 로그 · 이벤트 · 지난 그래프(Grafana) 순서입니다. ③ ④ 는 브라우저에서 합니다.
+실습 11 에서 다시 시작을 반복한 slow-broken 과 CPU 에 눌린 slow 를 다시 봅니다. 지금 로그 · 죽기 전 로그 · 이벤트 · 지난 그래프(Grafana) 순서입니다. ③ ~ ⑦ 은 브라우저에서 합니다.
 
 ### ① 지금 로그 · 죽기 전 로그
 
@@ -471,9 +468,9 @@ LAST SEEN            TYPE      REASON             OBJECT                  MESSAG
 브라우저로 Grafana 를 열어 내 칸의 CPU · 메모리 그래프를 봅니다. 로그인은 없습니다.
 
 ```powershell
-http://grafana.52-78-167-165.sslip.io/             # 브라우저 주소창
+http://grafana.54-116-91-235.sslip.io/             # 브라우저 주소창
 # 왼쪽 메뉴 Dashboards → Kubernetes / Compute Resources / Namespace (Pods)
-# 위의 namespace 목록 → 내 칸 (k8s-study- 뒤에 accounts.txt 의 아이디)
+# 위의 namespace 목록 → 내 칸 (k8s-study- 뒤에 내 아이디)
 # 오른쪽 위 시간 → Last 3 hours (1시간 넘게 지난 실습 11 까지)
 # Dashboards 목록 → … / Compute Resources / Pod → pod 목록 slow-… → CPU Throttling 패널
 ```
@@ -498,7 +495,7 @@ CPU Throttling — slow 가 뜨는 동안 한도(150m)에 눌린 봉우리 · �
 
 ```powershell
 # Grafana → Dashboards → 스터디 · 내 칸 로그        (시간은 처음부터 Last 3 hours)
-# namespace 목록 → 내 칸 (k8s-study- 뒤에 accounts.txt 의 아이디) · pod 목록 → slow-broken-…
+# namespace 목록 → 내 칸 (k8s-study- 뒤에 내 아이디) · pod 목록 → slow-broken-…
 # 찾을 글자 칸 → Starting DemoApplication → Enter → 왼쪽 위 '찾은 로그 줄'
 # 찾을 글자 칸 → probe failed → Enter → 맨 아래 '이벤트' 패널 (pod 와 상관없이 내 칸 전부)
 ```
@@ -570,7 +567,33 @@ Instances — namespace=k8s-study-host  pod=slow-broken-…   Firing
 
 **막히면** — 모든 사람 칸이 같이 나옴 — Search by label 칸에 namespace=내 칸 이름 · Pending 이면 아직 15분 전 · Builder 면 Code.
 
-### ⑦ 부하를 걸면 (먼저 끝났으면)
+### ⑦ 모아서 묻기
+
+Explore 에서 네 칸을 한 번에 모아 묻고, ⑤ 에서 보낸 405 로그도 숫자로 셉니다.
+
+```powershell
+# Grafana → Explore → 데이터 소스 Prometheus → Code 칸에 한 줄씩 → Run query
+sum by (namespace) (kube_pod_status_phase{phase="Running", namespace=~"k8s-study-.*"})
+sum by (namespace) (rate(container_cpu_usage_seconds_total{namespace=~"k8s-study-.*", container!=""}[5m]))
+# 위 데이터 소스를 Loki 로 바꾸고 Code 칸에
+sum by (namespace) (count_over_time({namespace=~"k8s-study-.*"} |= "status=405" [1h]))
+```
+
+나와야 할 화면 (예시)
+
+```text
+브라우저 · Explore (Prometheus)
+{namespace="k8s-study-host"}  6     {namespace="k8s-study-user1"}  6   …   ← 칸마다 Running 파드 수
+{namespace="k8s-study-host"}  0.02  …   ← 칸마다 CPU 코어 (최근 5분 평균 · 초당)
+브라우저 · Explore (Loki)
+{namespace="k8s-study-host"}  1   ← ⑤ 에서 보낸 POST(405) 줄 수
+```
+
+**확인** — 내 칸 줄의 Running 수가 kubectl get pods 의 파드 수와 같고(CrashLoopBackOff 도 Running 으로 셈), Loki 의 405 줄 수가 ⑤ 에서 POST 를 보낸 횟수와 같으면 됩니다.
+
+**막히면** — Builder 면 오른쪽 Code · No data 면 시간을 Last 1 hour · Loki 숫자 표는 Options → Type → Instant.
+
+### ⑧ 부하를 걸면 (먼저 끝났으면)
 
 2회차 실습 8 의 부하 파드를 다시 띄우고, 1분 뒤 Grafana 를 새로 고칩니다. 보고 나서 지웁니다.
 
@@ -589,7 +612,7 @@ CPU Usage — demo 셋의 선이 같이 올라감 (2회차에는 HPA 가 여기�
 
 **확인** — 부하를 건 시각부터 선이 오르면 됩니다. 꼭 지웁니다.
 
-### 정리 — 실습 14 로 넘어가기 전에
+### 정리 — 쉬는 시간 전에
 
 slow · slow-broken 을 지웁니다. demo · curl 만 남깁니다.
 
@@ -608,150 +631,6 @@ demo-86bffd5566-h6hwr   1/1     Running   0          30m       (demo 셋)
 ```
 
 **확인** — demo 셋과 curl 만 남고, Grafana 에는 지운 파드의 로그가 남아 있으면 됩니다.
-
----
-
-## 실습 14. GitOps — Argo CD — `labs/14-gitops`
-
-오늘부터 demo 는 손으로 만들지 않습니다. 내 git 저장소(Gitea)의 파일을 브라우저에서 고쳐 커밋하면 Argo CD 가 내 칸을 그 파일대로 맞춥니다. 아이디 · 비밀번호는 `accounts.txt` 에 있습니다(두 곳이 같음). `labs/14-gitops/app/` 은 저장소 파일의 참고용 사본이라 고치지 않습니다.
-
-### ① 로그인 · 손으로 만든 것 치우기
-
-accounts.txt 의 계정으로 Gitea 와 Argo CD 에 로그인하고, kubectl 로 만든 demo 를 지웁니다.
-
-```powershell
-cat accounts.txt                                    # 주소 · 아이디 · 비밀번호 (두 곳이 같음)
-# 브라우저 ①  http://git.52-78-167-165.sslip.io/     → 오른쪽 위 로그인
-# 브라우저 ②  http://argocd.52-78-167-165.sslip.io/  → SIGN IN
-kubectl delete deploy,svc,ingress demo              # 오늘부터 demo 는 손으로 만들지 않음
-```
-
-나와야 할 화면 (예시)
-
-```text
-Argo CD · Applications (지우기 전)
-host-demo   ♥ Healthy   ⊘ OutOfSync     ← 손으로 만든 demo 가 git 과 다름
-PS> kubectl delete deploy,svc,ingress demo
-deployment.apps "demo" deleted   service "demo" deleted   ingress … "demo" deleted
-Argo CD (지운 뒤)
-host-demo   ◯ Missing   ⊘ OutOfSync     ← git 에는 있는데 클러스터에는 없음
-```
-
-**확인** — 지운 뒤 내 Application 이 Missing · OutOfSync 가 되면 됩니다. 남의 Application 은 보이지 않습니다.
-
-**막히면** — 로그인이 안 되면 비밀번호를 복사할 때 앞뒤 공백 · 남의 저장소는 보이기만 하고 고쳐지지 않습니다.
-
-### ② 첫 SYNC — git 대로 만들기
-
-Argo CD 에서 내 Application 을 열어 SYNC → SYNCHRONIZE 를 누르고 kubectl 로 봅니다.
-
-```powershell
-# Argo CD → 내 Application 카드 → 위의 SYNC → 오른쪽 창의 SYNCHRONIZE
-kubectl get deploy,svc,ingress demo                 # git 의 차트가 만든 그대로
-```
-
-나와야 할 화면 (예시)
-
-```text
-Argo CD
-APP HEALTH ♥ Healthy     SYNC STATUS ✓ Synced to main (2bbafa1)
-나무: host-demo → deploy demo → rs → pod 2 · svc demo · ing demo
-PS> kubectl get deploy,svc,ingress demo
-deployment.apps/demo   2/2     2            2           1m       ← values-dev.yaml 의 replicaCount 2
-```
-
-**확인** — Synced · Healthy 가 되고 demo 가 2/2 면 됩니다. Healthy 는 Argo CD 가 우리 readiness 를 읽은 결과입니다.
-
-**막히면** — Progressing 이 오래면 파드가 뜨는 중(1분 안팎) · 나무에서 파드를 누르면 EVENTS · LOGS 탭.
-
-### ③ git 으로 2.0 — 브라우저에서 커밋
-
-탭 ① 에 지켜보기(첫 줄)를 켜고, Gitea 에서 값 파일의 판 1.0 → 2.0 커밋 뒤 Argo CD 에서 맞춥니다.
-
-```powershell
-kubectl exec -it curl -- sh -c 'while true; do curl -s -m1 demo/ | grep ver || echo FAIL; sleep 0.5; done'
-# Gitea → k8s-study-gitops → app → values-dev.yaml → 연필(파일 수정)
-# tag: "1.0" → "2.0" (따옴표는 그대로) → 맨 아래 '변경 내용을 커밋'
-# Argo CD → REFRESH → DIFF(바뀐 줄 보기) → SYNC → SYNCHRONIZE
-```
-
-나와야 할 화면 (예시)
-
-```text
-Argo CD · DIFF
--  image: …/demo-app:1.0
-+  image: …/demo-app:2.0          ← 바뀐 것은 이 한 줄
-탭 ①
-version  : 1.0  …  version  : 2.0     ← 섞였다가 2.0 만 · FAIL 없음
-```
-
-**확인** — 값 한 줄을 커밋했는데 이미지 줄이 바뀌어 2.0 이 되고 FAIL 이 없으면 됩니다. 틀에 실습 11 의 readiness · preStop 이 들어 있어서입니다.
-
-**막히면** — 이미지가 …:2 면 따옴표가 빠진 것 · REFRESH 뒤에도 Synced 면 커밋이 안 된 것 · 안 눌러도 30초 안에 저절로 OutOfSync.
-
-### ④ 되돌리기 = git
-
-방금 커밋을 되돌리는 새 커밋을 만들고 SYNC 해서 1.0 으로 돌아갑니다.
-
-```powershell
-# Gitea → 커밋 목록 → 방금 커밋 → 작업 ▾ → Revert → (창) Revert → 변경 내용을 커밋
-# (메뉴를 못 찾으면 ③ 처럼 2.0 을 1.0 으로 다시 고쳐 커밋해도 같음)
-# Argo CD → REFRESH → SYNC → SYNCHRONIZE
-```
-
-나와야 할 화면 (예시)
-
-```text
-Gitea · 커밋 목록
-revert 3f9c2a1b7e                   ← 되돌리는 새 커밋 · 뒤는 ③ 커밋의 번호 (Revert 화면의 기본 제목)
-app/values-dev.yaml 업데이트        ← ③ 의 커밋 (Gitea 가 붙인 기본 메시지)
-탭 ①
-version  : 2.0  …  version  : 1.0
-```
-
-**확인** — 탭 ① 이 1.0 이 되고 git 에 되돌린 커밋이 하나 더 남으면 됩니다 — 2회차 undo 와 달리 git 도 1.0.
-
-**막히면** — 커밋 목록 주소는 …/k8s-study-gitops/commits/branch/main · SYNC 뒤에도 2.0 이면 REFRESH 부터.
-
-### ⑤ 고장 13 — 고쳐도 되돌아간다
-
-Argo CD 에서 자동 동기화와 Self Heal 을 켠 뒤, kubectl 로 demo 를 5개로 늘려 봅니다.
-
-```powershell
-# Argo CD → DETAILS → SYNC POLICY → ENABLE AUTO-SYNC 체크 → OK → SELF HEAL 체크 → OK
-kubectl scale deploy demo --replicas=5
-kubectl get deploy demo -w                          # 5 → 다시 2 · Ctrl+C
-```
-
-나와야 할 화면 (예시)
-
-```text
-PS> kubectl get deploy demo -w
-demo   2/5     2            2           20m
-demo   2/2     2            2           20m      ← 2초 만에 되돌아감 (EKS 실측)
-```
-
-**확인** — 누가 되돌렸는지(Argo CD 의 Self Heal)와, 5개가 필요하면 어디를 고치는지(git 의 values-dev.yaml · replicaCount) 말할 수 있으면 성공.
-
-**막히면** — 안 돌아오면 SELF HEAL 이 꺼진 것 · SYNC STATUS 의 Synced 아래 작은 글씨가 Auto sync is enabled. 여야 함.
-
-### 정리 — 쉬는 시간 전에
-
-탭 ① 의 반복은 Ctrl+C 로 끕니다. demo 는 Argo CD 가 계속 맡은 채로 둡니다.
-
-```powershell
-kubectl get deploy
-```
-
-나와야 할 화면 (예시)
-
-```text
-PS> kubectl get deploy
-NAME   READY   UP-TO-DATE   AVAILABLE   AGE
-demo   2/2     2            2           15m      ← 2/2 = git 의 replicaCount 2 (판은 ④ Revert 대로 1.0)
-```
-
-**확인** — demo 2/2 만 있으면 됩니다. 이제 demo 를 kubectl 로 고쳐도 되돌아갑니다.
 
 ---
 
@@ -795,14 +674,12 @@ kubectl delete -f labs/16-fix-it/shop.yaml
 TODO 를 채운 완성본이 `solutions/` 에 있습니다(실습 11 · 12). 앞 실습을 못 끝냈으면 그 실습의 완성본을 apply 하거나, 2회차 끝 모습부터 다시 맞추고 넘어갑니다.
 
 ```powershell
-# demo · 서비스 · 입구 · curl 파드가 없을 때 (실습 14 전까지)
+# demo · 서비스 · 입구 · curl 파드가 없을 때
 kubectl apply -f labs/09-rollout/deployment.yaml -f solutions/03-service -f solutions/06-ingress
 
 # 실습 11 의 완성본 (readiness · startupProbe)
 kubectl apply -f solutions/11-probe
 ```
-
-실습 14 부터 demo 는 Argo CD 가 맡습니다. 그 뒤에 demo 가 없거나 이상하면 Argo CD 화면에서 SYNC 를 누릅니다.
 
 ## 고장 났을 때 보는 순서
 
@@ -812,17 +689,10 @@ kubectl apply -f solutions/11-probe
 |---|---|---|
 | READY `0/1` 인데 `Running` | 떴지만 준비 확인(readiness)이 실패 — 명단 밖 | `kubectl describe pod` 의 `Readiness probe failed` 줄 (주소 · 포트) |
 | RESTARTS 가 계속 늘어남 | 살아 있나(liveness)가 실패해 다시 시작 | `Liveness probe failed` · `Killing` 줄, `logs --previous` — 기동이 느리면 startupProbe |
-| `rollout status` 가 Waiting… 에서 멈춤 | 새 파드가 준비되지 않아 다음 칸으로 못 감 | 새 파드의 Events, 먼저 `kubectl rollout undo` |
+| `rollout status` 가 Waiting… 에서 멈춤 | 새 파드가 준비되지 않아 다음 칸으로 못 감 | 새 파드의 Events 로 원인을 본 뒤 `kubectl rollout undo` |
 | 파드 `Pending` | 갈 노드가 없음 | `kubectl describe pod` 의 Events — `didn't match … selector`(라벨) · `untolerated taint`(테인트) · `Insufficient`(자리) |
-| Argo CD `OutOfSync` | git 과 클러스터가 다름 | REFRESH → APP DIFF → SYNC |
-| Argo CD `Degraded` · `Progressing` 이 오래 감 | 파드가 준비되지 않음 | 리소스 트리에서 파드를 눌러 EVENTS · LOGS |
-| 손으로 고친 것이 되돌아감 | 자동 동기화 · Self Heal 이 git 으로 맞춤 | git(Gitea)에서 고치기 |
+| 그래프 · 로그가 비어 있음 | 시간 범위 · 칸 이름 · 수집이 1분쯤 늦음 | 오른쪽 위 시간을 넓히고 namespace 를 내 칸으로 |
 
 ## 끝나고
 
-스터디의 마지막 회차입니다. 실습 클러스터는 스터디가 끝나면 통째로 지웁니다. 접속 파일(`k8s-study/kubeconfig`)과 `accounts.txt` 는 남에게 보내지 않습니다.
-
-접속 설정을 지워 원래 쓰던 쿠버네티스 설정으로 돌아갑니다.
-
-- Windows — `[Environment]::SetEnvironmentVariable("KUBECONFIG", $null, "User")` 를 치고 터미널을 새로 엽니다.
-- Mac — `~/.zshrc` 의 `export KUBECONFIG=~/k8s-study/kubeconfig` 줄을 지웁니다.
+4회차까지 이어집니다. `k8s-study` 폴더와 접속 파일(`k8s-study/kubeconfig`)은 **지우지 않고 그대로** 둡니다(남에게 보내지는 않습니다). 4회차에는 Gitea · Argo CD 계정 파일(`accounts.txt`) 하나만 1:1 로 더 받습니다.
