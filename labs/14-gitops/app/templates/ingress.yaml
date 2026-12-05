@@ -1,9 +1,9 @@
 # 실습 14. git 저장소(Gitea)의 app/templates/ingress.yaml 과 같은 내용 — 참고용 사본. 고치는 것은 브라우저의 Gitea 에서
-# 2회차 실습 6 의 입구 규칙 demo. 값을 끼우는 자리는 주소 한 군데
+# 2회차 실습 6 의 입구 규칙 demo. 값을 끼우는 자리는 이름 · 주소
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: demo
+  name: {{ .Values.name }}
 spec:
   ingressClassName: traefik
   rules:
@@ -14,6 +14,6 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: demo
+                name: {{ .Values.name }}
                 port:
                   number: 80

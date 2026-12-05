@@ -1,0 +1,35 @@
+# 실습 17 ② 고장 16. 'root 로 돌지 마라' 한 줄만 더했다 — 이미지가 root(uid 0)라 kubelet 이 컨테이너를 만들지 않는다
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: secure                         # 다섯 파일 모두 같은 디플로이먼트 — 한 줄씩 더해 가며 apply 한다
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate                     # 옛 파드를 먼저 내리고 새 파드를 띄운다 — 파드가 늘 하나만 보이게
+  selector:
+    matchLabels:
+      app: secure
+  template:
+    metadata:
+      labels:
+        app: secure
+    spec:
+      containers:
+        - name: demo
+          image: 844171074409.dkr.ecr.ap-northeast-2.amazonaws.com/k8s-study/demo-app:2.0
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 384Mi
+          securityContext:
+            runAsNonRoot: true                 # root 면 띄우지 않는다

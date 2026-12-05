@@ -1,0 +1,22 @@
+# 실습 18. git 저장소(Gitea)의 app/templates/analysis.yaml 과 같은 내용 — 참고용 사본. 고치는 것은 브라우저의 Gitea 에서
+# prod 의 AnalysisTemplate (canary.enabled 가 true 일 때만 · 백그라운드 분석). 20초마다 Prometheus 에 '새 버전 파드가 다시 시작했나' 를 묻는다
+# {{`{{args.hash}}`}} 는 헬름이 건드리지 않고 그대로 남기는 모양 — 실제 값은 Rollout 이 분석을 시작할 때 넣는다
+{{- if .Values.canary.enabled }}
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: {{ .Values.name }}-restarts
+spec:
+  args:
+    - name: hash
+  metrics:
+    - name: restarts
+      interval: 20s                    # 20초마다 묻는다 (count 가 없으니 업데이트가 끝날 때까지 계속)
+      failureLimit: 0                  # 실패가 0번을 넘으면(= 한 번이라도) 판정 실패 → 저절로 abort
+      successCondition: result[0] < 1  # 새 버전 파드가 다시 시작한 횟수의 합이 0 이면 통과
+      provider:
+        prometheus:
+          address: http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090
+          query: |
+            sum(kube_pod_container_status_restarts_total{namespace="{{ .Release.Namespace }}", pod=~"{{ .Values.name }}-{{`{{args.hash}}`}}-.*"}) or vector(0)
+{{- end }}

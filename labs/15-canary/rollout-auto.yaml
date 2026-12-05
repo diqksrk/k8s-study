@@ -1,0 +1,66 @@
+# 실습 15 ⑤. 지표가 넘긴다 — rollout.yaml 과 같은 canary 에 인라인 분석(단계 안)을 넣었다. 지표가 통과하면 자동으로 promote
+# 버전은 1.0 (지금 2.0 에서 이전 버전으로 가는 것도 새 버전처럼 단계를 처음부터 다 거친다). AnalysisTemplate 은 analysis.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: canary
+spec:
+  replicas: 4
+  selector:
+    matchLabels:
+      app: canary
+  strategy:
+    canary:
+      steps:
+        - setWeight: 25                # 4개 중 1개를 새 버전으로
+        - analysis:                    # 인라인 분석 — analysis.yaml 을 세 번 묻고 통과하면 다음으로 (사람 대신 지표가 promote)
+            templates:
+              - templateName: canary-restarts
+            args:
+              - name: ns
+                valueFrom:
+                  fieldRef:
+                    fieldPath: metadata.namespace    # 내 칸 이름
+              - name: hash
+                valueFrom:
+                  podTemplateHashValue: Latest       # 새 버전 파드의 해시
+        - setWeight: 50
+        - pause: {duration: 20s}       # 20초 보고 저절로 → 끝나면 100%
+  template:
+    metadata:
+      labels:
+        app: canary
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: canary
+          image: 844171074409.dkr.ecr.ap-northeast-2.amazonaws.com/k8s-study/demo-app:1.0
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            periodSeconds: 2
+            failureThreshold: 1
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 384Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: canary
+spec:
+  selector:
+    app: canary                        # 이전 버전 · 새 버전 파드를 모두 명단에 넣는다 → 파드 수만큼 나눠 받는다
+  ports:
+    - port: 80
+      targetPort: 8080

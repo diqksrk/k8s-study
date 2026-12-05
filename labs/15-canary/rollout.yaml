@@ -1,5 +1,5 @@
-# 실습 15 ②. 조금씩 바꾸기 — 디플로이먼트 대신 Argo Rollouts 의 Rollout. 파드 4개 중 1개만 먼저 새 판으로
-# 실습 14 의 demo(Argo CD 가 맡음)와 섞이지 않게 이름 · 라벨을 canary 로 따로 쓴다
+# 실습 15 ①. 카나리 배포 — 디플로이먼트 대신 Argo Rollouts 의 Rollout. 파드 4개 중 1개만 먼저 새 버전으로
+# 실습 14 의 demo(Argo CD 가 맡음)와 섞이지 않게 이름 · 라벨을 canary 로 따로 쓴다 · ② 에서 1.0 을 2.0 으로 고친다
 apiVersion: argoproj.io/v1alpha1
 kind: Rollout
 metadata:
@@ -12,7 +12,7 @@ spec:
   strategy:
     canary:
       steps:
-        - setWeight: 25                # 4개 중 1개를 새 판으로 (트래픽 나누는 장치 없이 파드 수로)
+        - setWeight: 25                # 4개 중 1개를 새 버전으로 (트래픽 나누는 장치 없이 파드 수로)
         - pause: {}                    # 사람이 promote 할 때까지 기다린다
         - setWeight: 50                # 4개 중 2개
         - pause: {duration: 30s}       # 30초 보고 저절로 다음으로 → 끝나면 100%
@@ -50,7 +50,7 @@ metadata:
   name: canary
 spec:
   selector:
-    app: canary                        # 옛 판 · 새 판 파드를 모두 명단에 넣는다 → 파드 수만큼 나눠 받는다
+    app: canary                        # 이전 버전 · 새 버전 파드를 모두 명단에 넣는다 → 파드 수만큼 나눠 받는다
   ports:
     - port: 80
       targetPort: 8080

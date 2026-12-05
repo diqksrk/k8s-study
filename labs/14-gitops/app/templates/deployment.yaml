@@ -1,11 +1,13 @@
 # 실습 14. git 저장소(Gitea)의 app/templates/deployment.yaml 과 같은 내용 — 참고용 사본. 고치는 것은 브라우저의 Gitea 에서
-# 실습 11 ③ 의 끊김 없는 demo 그대로. 값을 끼우는 자리는 두 군데(파드 수 · 이미지)만 — 값은 values*.yaml 에서
+# dev 쪽 템플릿 (canary.enabled 가 false 일 때만). 3회차 실습 11 의 끊김 없는 demo + 다 떴나(startup) · 살아 있나(liveness)
+{{- if not .Values.canary.enabled }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: demo
+  name: {{ .Values.name }}
 spec:
   replicas: {{ .Values.replicaCount }}
+  progressDeadlineSeconds: 60      # 새 버전이 60초 안에 준비되지 않으면 '실패(Degraded)' 표시 (기본 600 · 실습 14 ⑥ 을 빨리 보려고)
   strategy:
     type: RollingUpdate
     rollingUpdate:
@@ -13,18 +15,32 @@ spec:
       maxUnavailable: 0
   selector:
     matchLabels:
-      app: demo
+      app: {{ .Values.name }}
   template:
     metadata:
       labels:
-        app: demo
+        app: {{ .Values.name }}
     spec:
       terminationGracePeriodSeconds: 30
       containers:
         - name: demo
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          env:
+            - name: SERVER_PORT
+              value: "{{ .Values.serverPort }}"
           ports:
             - containerPort: 8080
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            periodSeconds: 2
+            failureThreshold: 30       # 60초 안에 떠야 한다
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            periodSeconds: 10
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness
@@ -41,3 +57,4 @@ spec:
               memory: 256Mi
             limits:
               memory: 384Mi
+{{- end }}

@@ -1,0 +1,33 @@
+# 실습 17 ②. root 로 도는 demo — securityContext 가 없다. 칸에 걸린 'restricted 경고' 가 apply 때 무엇이 빠졌는지 알려 준다
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: secure                         # 다섯 파일 모두 같은 디플로이먼트 — 한 줄씩 더해 가며 apply 한다
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate                     # 옛 파드를 먼저 내리고 새 파드를 띄운다 — 파드가 늘 하나만 보이게
+  selector:
+    matchLabels:
+      app: secure
+  template:
+    metadata:
+      labels:
+        app: secure
+    spec:
+      containers:
+        - name: demo
+          image: 844171074409.dkr.ecr.ap-northeast-2.amazonaws.com/k8s-study/demo-app:2.0
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 384Mi

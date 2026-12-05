@@ -1,0 +1,68 @@
+# 실습 18. git 저장소(Gitea)의 app/templates/rollout.yaml 과 같은 내용 — 참고용 사본. 고치는 것은 브라우저의 Gitea 에서
+# prod 쪽 템플릿 (canary.enabled 가 true 일 때만). 파드 템플릿은 deployment.yaml 과 같고, 바꾸는 방법(strategy)만 카나리
+{{- if .Values.canary.enabled }}
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: {{ .Values.name }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ .Values.name }}
+  strategy:
+    canary:
+      analysis:                        # 백그라운드 분석 — 새 버전을 내보내기 시작하면 끝날 때까지 계속 (실패하면 저절로 abort)
+        templates:
+          - templateName: {{ .Values.name }}-restarts
+        args:
+          - name: hash
+            valueFrom:
+              podTemplateHashValue: Latest   # 새 버전 파드의 해시(rollouts-pod-template-hash) → 분석이 새 버전 파드만 센다
+      steps:
+        - setWeight: 25                # 4개 중 1개를 새 버전으로
+        - pause: {}                    # 사람이 보고 promote 할 때까지 (종합 실습 ④ ⑤)
+        - setWeight: 50
+        - pause: {duration: 30s}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.name }}
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: demo
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          env:
+            - name: SERVER_PORT
+              value: "{{ .Values.serverPort }}"
+          ports:
+            - containerPort: 8080
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            periodSeconds: 2
+            failureThreshold: 30       # 60초 안에 못 뜨면 다시 시작 → 분석이 그 횟수를 본다
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            periodSeconds: 2
+            failureThreshold: 1
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 384Mi
+{{- end }}

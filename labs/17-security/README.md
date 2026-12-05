@@ -1,0 +1,15 @@
+# 실습 17. 보안 기초 — 권한 · root · 정책
+
+단계는 [HANDS_ON_4.md](../../HANDS_ON_4.md) 의 실습 17 입니다. 칸에는 `pod-security.kubernetes.io/warn=restricted` 라벨이 붙어 있어서, 기준에 빠진 줄이 있으면 apply 때 Warning 이 나옵니다(막지는 않음).
+
+| 파일 | 하는 일 |
+|---|---|
+| `root.yaml` | ② root 로 도는 demo(디플로이먼트 `secure`) — securityContext 없음 |
+| `nonroot-only.yaml` | ② 고장 16 — root 금지 한 줄만. 이미지가 root 라 CreateContainerConfigError |
+| `nonroot.yaml` | ② + UID 1000(이미지 안의 ubuntu) |
+| `readonly.yaml` | ③ 고장 17 — + 읽기 전용 파일시스템. Tomcat 이 /tmp 에 못 써서 죽는다 |
+| `secure.yaml` | ③ 다 갖춘 꼴 — /tmp 에만 emptyDir · restricted 가 요구하는 줄 → Warning 없음 |
+| `same-ns-only.yaml` | ④ 고장 18 — 같은 칸만: 같은 칸 파드가 보낸 것만 받는다(옆 칸 · 입구까지 막힘 · 응답 없음) |
+| `allow-traefik.yaml` | ⑤ 입구(traefik 칸)에서 8080 으로 오는 것을 더 허용 |
+
+다섯 디플로이먼트 파일은 이름이 모두 `secure` 입니다 — 한 줄씩 더해 가며 같은 것을 고칩니다. 다섯 파일 모두 `strategy: Recreate` 라서 apply 할 때마다 옛 파드를 먼저 내리고 새 파드를 띄웁니다 — `get pods` · `logs --previous` · `exec` 가 늘 파드 하나만 봅니다. 정리는 `kubectl delete deploy secure` 와 `kubectl delete networkpolicy same-ns-only allow-traefik`.

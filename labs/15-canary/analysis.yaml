@@ -1,0 +1,21 @@
+# 실습 15 ⑤. 지표가 넘긴다 — AnalysisTemplate(분석 템플릿). Prometheus 에 '새 버전 파드가 다시 시작했나' 를 15초마다 세 번 묻는다
+# 칸 이름(ns) · 새 버전 파드의 해시(hash)는 rollout-auto.yaml 의 Rollout 이 넣어 준다 — 그래서 이 파일은 누구나 같다
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: canary-restarts
+spec:
+  args:
+    - name: ns
+    - name: hash
+  metrics:
+    - name: restarts
+      interval: 15s                    # 15초마다 묻는다
+      count: 3                         # 세 번 묻고 끝 (인라인 분석)
+      failureLimit: 0                  # 실패가 0번을 넘으면(= 한 번이라도) 판정 실패 → 카나리 중단
+      successCondition: result[0] < 1  # 새 버전 파드가 다시 시작한 횟수의 합이 0 이면 통과
+      provider:
+        prometheus:
+          address: http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090
+          query: |
+            sum(kube_pod_container_status_restarts_total{namespace="{{args.ns}}", pod=~"canary-{{args.hash}}-.*"}) or vector(0)

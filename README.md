@@ -11,7 +11,7 @@
 
 ## 실습 순서
 
-1회차는 **[HANDS_ON.md](HANDS_ON.md)**, 2회차는 **[HANDS_ON_2.md](HANDS_ON_2.md)**, 3회차는 **[HANDS_ON_3.md](HANDS_ON_3.md)** 를 위에서부터 따라 하면 됩니다. 단계마다 칠 명령과 나와야 할 화면이 있습니다. 1회차 폴더의 README 에도 같은 실습이 있습니다(2 · 3회차 폴더의 README 는 파일 안내만). YAML 은 `# TODO` 가 붙은 줄만 고칩니다.
+1회차는 **[HANDS_ON.md](HANDS_ON.md)**, 2회차는 **[HANDS_ON_2.md](HANDS_ON_2.md)**, 3회차는 **[HANDS_ON_3.md](HANDS_ON_3.md)**, 4회차는 **[HANDS_ON_4.md](HANDS_ON_4.md)** 를 위에서부터 따라 하면 됩니다. 단계마다 칠 명령과 나와야 할 화면이 있습니다. 1회차 폴더의 README 에도 같은 실습이 있습니다(2 · 3회차 폴더의 README 는 파일 안내만). YAML 은 `# TODO` 가 붙은 줄만 고칩니다.
 
 1. [labs/01-pod](labs/01-pod) — 파드 띄우고 들여다보기, Events 읽기, 고장 1
 2. [labs/02-deployment](labs/02-deployment) — 지워도 다시 생기는 파드, 레이블, scale, 잘못된 버전

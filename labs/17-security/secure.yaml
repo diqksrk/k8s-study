@@ -1,0 +1,48 @@
+# 실습 17 ③. 다 갖춘 꼴 — /tmp 만 쓸 수 있게 emptyDir 를 붙이고, restricted 가 요구하는 줄을 채웠다 → 경고 없음
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: secure                         # 다섯 파일 모두 같은 디플로이먼트 — 한 줄씩 더해 가며 apply 한다
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate                     # 옛 파드를 먼저 내리고 새 파드를 띄운다 — 파드가 늘 하나만 보이게
+  selector:
+    matchLabels:
+      app: secure
+  template:
+    metadata:
+      labels:
+        app: secure
+    spec:
+      containers:
+        - name: demo
+          image: 844171074409.dkr.ecr.ap-northeast-2.amazonaws.com/k8s-study/demo-app:2.0
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 384Mi
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false    # 실행 중 권한 상승을 막는다 (sudo 같은 것)
+            capabilities:
+              drop: ["ALL"]                    # capability(root 권한을 나눈 단위)를 모두 뺀다
+            seccompProfile:
+              type: RuntimeDefault             # 위험한 시스템 호출을 막는 기본 목록
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp                  # 여기만 쓸 수 있다 (파드가 지워지면 같이 지워짐)
+      volumes:
+        - name: tmp
+          emptyDir: {}
