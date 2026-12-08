@@ -1,18 +1,20 @@
 # 실습 가이드 — 쿠버네티스 스터디 4회차
 
-1~3회차에 만든 내 칸 · 내 앱(demo)을 이제 git 으로 배포하고(GitOps), 새 버전을 일부 파드에만 먼저 내보내고(카나리 배포), 지킵니다(보안 기초). 마지막엔 커밋부터 카나리 분석까지 한 번에 이어 봅니다. 실습 번호는 14 · 15 · 17 · 18 입니다(16 은 3회차 종합 수리). 실습마다 일부러 망가뜨린 단계(고장 13 ~ 19)가 있습니다.
+1~3회차에 만든 내 네임스페이스 · 내 앱(demo)을 이제 git 으로 배포하고(GitOps), 새 버전을 일부 파드에만 먼저 내보내고(카나리 배포), 지킵니다(보안 기초). 마지막엔 커밋부터 카나리 분석까지 한 번에 이어 봅니다. 실습 번호는 14 · 15 · 17 · 18 입니다(16 은 3회차 종합 수리). 실습마다 일부러 망가뜨린 단계(고장 13 ~ 19)가 있습니다.
+
+오늘부터 용어는 원래 이름으로 씁니다 — 1~3회차에 '칸' 이라 부른 것은 **네임스페이스**, '입구' 는 **인그레스**(요청을 받아 넘기는 프로그램은 Traefik), '접속 파일' 은 **kubeconfig 파일**입니다.
 
 | 실습 | 폴더 | 하는 일 |
 |---|---|---|
 | 0. 준비 | — | 계정 파일 · 실습 파일 · 카나리 도구 받기, 3회차 끝 모습 확인, 브라우저 로그인 |
 | 14. GitOps — Argo CD | `labs/14-gitops` | 손으로 만든 demo 치우기, 첫 동기화, git 으로 2.0, Revert, 고장 13 (Self Heal 이 되돌림) · 14 (없는 버전 — 롤링이 멈춤) |
 | 15. 카나리 배포 — Argo Rollouts | `labs/15-canary` | 카나리 25% · promote, 고장 15 (멈춘 카나리), 단계 분석이 통과하면 자동 promote, Argo CD 로 같은 카나리 (prod 첫 동기화) |
-| 17. 보안 기초 | `labs/17-security` | 내 권한 보기, 고장 16 (root 거부) · 17 (읽기 전용 파일시스템) · 18 (같은 칸만 받는 네트워크 정책 — 입구까지 막힘), 입구만 다시 열기 |
+| 17. 보안 기초 | `labs/17-security` | 내 권한 보기, 고장 16 (root 거부) · 17 (읽기 전용 파일시스템) · 18 (같은 네임스페이스만 받는 네트워크 정책 — Traefik 까지 막힘), Traefik 만 다시 열기 |
 | 18. 종합 실습 | `labs/18-final` | dev → prod 승격, 25% 에서 분석이 보는 지표 보기, promote, 고장 19 (분석이 abort 한 카나리), git revert |
 
 ## 실습 0. 준비
 
-폴더와 접속 파일은 앞 회차 그대로 씁니다. 새로 받는 것은 셋입니다 — 계정 파일 `accounts.txt`(사람마다 다름 · 1:1 로 받음 · 남에게 보내지 않음), 실습 파일 묶음 `labs4.zip`(누구나 같음 · 단체방), 카나리 도구(kubectl 의 argo rollouts 플러그인 · 아래 명령으로 받음).
+폴더와 kubeconfig 파일은 앞 회차 그대로 씁니다. 새로 받는 것은 셋입니다 — 계정 파일 `accounts.txt`(사람마다 다름 · 1:1 로 받음 · 남에게 보내지 않음), 실습 파일 묶음 `labs4.zip`(누구나 같음 · 단체방), 카나리 도구(kubectl 의 argo rollouts 플러그인 · 아래 명령으로 받음).
 
 ### ① 계정 · 실습 파일 · 도구 받기
 
@@ -121,7 +123,7 @@ user1-prod   Missing(노란 유령)   OutOfSync(노란 화살표)   ← 아직 �
 
 ## 실습 14. GitOps — Argo CD — `labs/14-gitops`
 
-오늘부터 demo 는 kubectl 로 만들지 않습니다. 내 git 저장소(Gitea `k8s-study-gitops`)의 값 파일을 브라우저에서 고쳐 커밋하면 Argo CD 가 내 칸을 그 파일대로 맞춥니다. 이것을 **동기화**(git 에 적힌 대로 클러스터에 apply)라고 부릅니다. ① ~ ④ 는 **수동 동기화**(사람이 SYNC 버튼을 눌러야 apply)이고, ⑤ 에서 **자동 동기화**(git 이 바뀌면 Argo CD 가 저절로 apply)와 **Self Heal**(누가 kubectl 로 바꾼 것을 git 대로 되돌림)을 켭니다. 되돌릴 때는 **revert**(커밋을 거꾸로 하는 새 커밋)를 씁니다 — ⑥ 에서 Argo CD 의 **Rollback** 버튼(예전 동기화로 되돌림 · git 은 그대로)을 왜 쓰지 않는지 봅니다. Argo CD 화면에서 자주 보는 말: `Synced`(git 과 같음) · `OutOfSync`(git 과 다름) · `Healthy`(앱이 제대로 돎) · REFRESH(git 을 지금 다시 읽기 · apply 는 안 함) · 리소스 트리(앱이 만든 오브젝트를 나무 모양으로 그린 화면). 고치는 파일은 `app/values-dev.yaml` 하나이고, `labs/14-gitops` 폴더는 저장소와 같은 헬름 차트의 참고용 사본입니다(템플릿 = 값을 끼우는 YAML 파일). Argo CD 의 내 앱은 둘입니다 — `-demo`(dev · 이 실습) 와 `-prod`(prod · 실습 15 ⑥ 에서 처음 동기화 · 실습 18). 탭을 두 개 씁니다(① 지켜보기 · ② 명령).
+오늘부터 demo 는 kubectl 로 만들지 않습니다. 내 git 저장소(Gitea `k8s-study-gitops`)의 값 파일을 브라우저에서 고쳐 커밋하면 Argo CD 가 내 네임스페이스를 그 파일대로 맞춥니다. 이것을 **동기화**(git 에 적힌 대로 클러스터에 apply)라고 부릅니다. ① ~ ④ 는 **수동 동기화**(사람이 SYNC 버튼을 눌러야 apply)이고, ⑤ 에서 **자동 동기화**(git 이 바뀌면 Argo CD 가 저절로 apply)와 **Self Heal**(누가 kubectl 로 바꾼 것을 git 대로 되돌림)을 켭니다. 되돌릴 때는 **revert**(커밋을 거꾸로 하는 새 커밋)를 씁니다 — ⑥ 에서 Argo CD 의 **Rollback** 버튼(예전 동기화로 되돌림 · git 은 그대로)을 왜 쓰지 않는지 봅니다. Argo CD 화면에서 자주 보는 말: `Synced`(git 과 같음) · `OutOfSync`(git 과 다름) · `Healthy`(앱이 제대로 돎) · REFRESH(git 을 지금 다시 읽기 · apply 는 안 함) · 리소스 트리(앱이 만든 오브젝트를 나무 모양으로 그린 화면). 고치는 파일은 `app/values-dev.yaml` 하나이고, `labs/14-gitops` 폴더는 저장소와 같은 헬름 차트의 참고용 사본입니다(템플릿 = 값을 끼우는 YAML 파일). Argo CD 의 내 앱은 둘입니다 — `-demo`(dev · 이 실습) 와 `-prod`(prod · 실습 15 ⑥ 에서 처음 동기화 · 실습 18). 탭을 두 개 씁니다(① 지켜보기 · ② 명령).
 
 ### ① 손으로 만든 demo 치우기
 
@@ -236,7 +238,7 @@ kubectl describe deploy demo                        # 맨 아래 Events 에 5 �
 PS> kubectl scale deploy demo --replicas=5; kubectl get deploy demo -w
 deployment.apps/demo scaled
 demo   2/5     2            2           20m
-demo   2/2     2            2           20m      ← 2초 만에 되돌아감
+demo   2/2     2            2           20m      ← 1초 안팎에 되돌아감
 PS> kubectl describe deploy demo
 Normal  ScalingReplicaSet  25s  deployment-controller  Scaled up replica set demo-7b6f8d9c5 from 2 to 5
 Normal  ScalingReplicaSet  23s  deployment-controller  Scaled down replica set demo-7b6f8d9c5 from 5 to 2
@@ -244,7 +246,7 @@ Normal  ScalingReplicaSet  23s  deployment-controller  Scaled down replica set d
 
 **확인** — 누가 되돌렸는지(Self Heal — kubectl 로 바꾼 것을 git 대로 되돌림)와, 5개가 필요하면 어디를 고치는지(git 의 values-dev.yaml · replicaCount) 말할 수 있으면 성공.
 
-**막히면** — 2/2 만 보이면 이미 되돌아간 것(describe 의 Events 두 줄) · 되풀이하면 2 → 6 → 18초로 늦어짐 · 끝내 안 돌아오면 Self Heal 이 꺼진 것.
+**막히면** — 2/2 만 보이면 이미 되돌아간 것(describe 의 Events 두 줄) · 되풀이하면 조금씩 늦어짐 · 끝내 안 돌아오면 Self Heal 이 꺼진 것.
 
 ### ⑥ 고장 14 — 없는 버전이 나갔다
 
@@ -454,7 +456,7 @@ demo-prod   traefik   prod.user1.54-116-91-235.sslip.io   …   80   1m
 
 ```powershell
 kubectl argo rollouts dashboard                     # 끌 때 Ctrl+C
-# 브라우저  http://localhost:3100/rollouts → 위 NAMESPACE 입력란에 내 칸 이름 → demo-prod
+# 브라우저  http://localhost:3100/rollouts → 위 NAMESPACE 입력란에 내 네임스페이스 이름 → demo-prod
 ```
 
 나와야 할 화면 (예시)
@@ -464,7 +466,7 @@ PS> kubectl argo rollouts dashboard
 INFO[0000] Argo Rollouts Dashboard is now available at http://127.0.0.1:3100/rollouts
 ```
 
-**확인** — 내 칸의 demo-prod 가 단계 막대와 같이 보이면 됩니다. 버튼은 누르지 않습니다(prod 는 종합 실습에서) · 내 PC 에서만 열리는 화면.
+**확인** — 내 네임스페이스의 demo-prod 가 단계 막대와 같이 보이면 됩니다. 버튼은 누르지 않습니다(prod 는 종합 실습에서) · 내 PC 에서만 열리는 화면.
 
 ### 정리 — 쉬는 시간 전에
 
@@ -489,17 +491,17 @@ demo-prod-5c588657f6-…  1/1     Running   0          3m        ← ⑥ 의 pro
 
 ## 실습 17. 보안 기초 — 권한 · root · 정책 — `labs/17-security`
 
-내 접속 파일이 누구이고 무엇을 해도 되는지 묻고(**RBAC** — 누가 · 무엇을 · 어느 칸에서 할 수 있나를 적는 권한 규칙), root 로 도는 demo 를 root 없이 · 파일시스템에 못 쓰게 바꾸고(securityContext), 다른 칸에서 내 앱으로 못 들어오게 막습니다(**네트워크 정책** — 파드로 들어오고 나가는 연결을 고르는 규칙 · NetworkPolicy). 접속 파일의 '나' 는 사람이 아니라 칸의 **ServiceAccount**(파드 · 프로그램이 쓰는 계정)입니다. 칸마다 **Pod Security**(칸에 라벨 한 줄로 파드 스펙을 검사)가 restricted 기준으로 경고만 하게 걸려 있어서, apply 할 때 Warning 이 나와도 막지는 않습니다. ② ③ 의 파일 다섯은 같은 디플로이먼트 `secure` 를 한 줄씩 더해 가며 고친 것이라 차례대로 apply 합니다(apply 할 때마다 이전 파드를 먼저 내려서 파드는 늘 하나만 보입니다). ③ 의 **emptyDir** 은 파드와 같이 생겼다 사라지는 빈 디렉터리입니다. ④ 는 순서가 다릅니다 — 다 같이 host 칸 demo 를 먼저 불러 보고, host 칸에 정책이 걸린 뒤 다시 불러 봅니다. 정책에 막히면 거절이 아니라 응답 없음(타임아웃)입니다.
+내 kubeconfig 파일이 누구이고 무엇을 해도 되는지 묻고(**RBAC** — 누가 · 무엇을 · 어느 네임스페이스에서 할 수 있나를 적는 권한 규칙), root 로 도는 demo 를 root 없이 · 파일시스템에 못 쓰게 바꾸고(securityContext), 다른 네임스페이스에서 내 앱으로 못 들어오게 막습니다(**네트워크 정책** — 파드로 들어오고 나가는 연결을 고르는 규칙 · NetworkPolicy). kubeconfig 파일의 '나' 는 사람이 아니라 네임스페이스의 **ServiceAccount**(파드 · 프로그램이 쓰는 계정)입니다. 네임스페이스마다 **Pod Security**(네임스페이스에 라벨 한 줄로 파드 스펙을 검사)가 restricted 기준으로 경고만 하게 걸려 있어서, apply 할 때 Warning 이 나와도 막지는 않습니다. ② ③ 의 파일 다섯은 같은 디플로이먼트 `secure` 를 한 줄씩 더해 가며 고친 것이라 차례대로 apply 합니다(apply 할 때마다 이전 파드를 먼저 내려서 파드는 늘 하나만 보입니다). ③ 의 **emptyDir** 은 파드와 같이 생겼다 사라지는 빈 디렉터리입니다. ④ 는 순서가 다릅니다 — 다 같이 host 네임스페이스 demo 를 먼저 불러 보고, host 네임스페이스에 정책이 걸린 뒤 다시 불러 봅니다. 정책에 막히면 거절이 아니라 응답 없음(타임아웃)입니다.
 
 ### ① 내 권한 보기
 
-접속 파일의 '나' 가 누구인지, 무엇을 해도 되는지 묻고, 막힌 문구를 끝까지 읽습니다.
+kubeconfig 의 '나' 가 누구이고 무엇을 해도 되는지 묻고, 막힌 문구를 끝까지 읽습니다.
 
 ```powershell
 kubectl auth whoami
-kubectl auth can-i create deployments               # 내 칸에 디플로이먼트 만들기
-kubectl auth can-i get pods -n k8s-study-host        # 옆 칸(host 칸) 보기
-kubectl auth can-i get secrets                      # 내 칸의 시크릿 읽기
+kubectl auth can-i create deployments               # 내 네임스페이스에 디플로이먼트 만들기
+kubectl auth can-i get pods -n k8s-study-host        # 옆(host) 네임스페이스 보기
+kubectl auth can-i get secrets                      # 내 네임스페이스의 시크릿 읽기
 kubectl get rolebindings                            # 권한을 누구에게 줬는지(RoleBinding) 보기
 ```
 
@@ -507,15 +509,15 @@ kubectl get rolebindings                            # 권한을 누구에게 줬
 
 ```text
 PS> kubectl auth whoami
-Username    system:serviceaccount:k8s-study-user1:participant     ← 사람이 아니라 칸의 ServiceAccount
-can-i  →  yes  /  no  /  yes                ← 내 칸은 되고 · 옆 칸은 안 되고 · 시크릿은 읽힌다
+Username    system:serviceaccount:k8s-study-user1:participant     ← 사람이 아니라 ServiceAccount
+can-i  →  yes  /  no  /  yes                ← 내 것은 되고 · 옆 네임스페이스는 안 되고 · 시크릿은 읽힘
 PS> kubectl get rolebindings
 Error from server (Forbidden): rolebindings.rbac.authorization.k8s.io is forbidden:
 User "system:serviceaccount:k8s-study-user1:participant" cannot list resource "rolebindings"
 in API group "rbac.authorization.k8s.io" in the namespace "k8s-study-user1"
 ```
 
-**확인** — Forbidden 문구에서 누가(User) · 동사(list) · 자원(rolebindings) · API 그룹 · 칸 다섯을 짚을 수 있으면 성공.
+**확인** — Forbidden 의 누가(User) · 동사(list) · 자원(rolebindings) · API 그룹 · 네임스페이스를 짚으면 성공.
 
 **막히면** — whoami 가 없는 명령이면 kubectl 이 오래된 것 — kubectl version 이 1.28 이상이어야 함.
 
@@ -573,40 +575,40 @@ touch: cannot touch '/x': Read-only file system     ← 앱은 도는데 파일�
 
 **막히면** — Terminating 만 보이거나 previous 가 없다면 몇 초 뒤 다시 · 마지막 줄의 exit code 1 은 맞는 결과(쓰기 실패).
 
-### ④ 고장 18 — 같은 칸만 · 입구까지 막힘
+### ④ 고장 18 — 같은 네임스페이스만
 
-host 칸 demo 를 먼저 불러 본 뒤, 내 칸에 '같은 칸만' 네트워크 정책을 걸고 세 곳에서 다시 불러 봅니다.
+host 네임스페이스 demo 를 먼저 부르고, 내 네임스페이스에 정책을 건 뒤 세 곳에서 다시 부릅니다.
 
 ```powershell
-kubectl exec curl -- curl -s -m 3 demo.k8s-study-host/     # host 칸 demo — 그 칸에 정책이 걸리기 전에 먼저
+kubectl exec curl -- curl -s -m 3 demo.k8s-study-host/     # host 네임스페이스 demo — 정책 전에 먼저
 kubectl apply -f labs/17-security/same-ns-only.yaml
-kubectl exec curl -- curl -s -m 3 demo/                    # 내 칸 → 내 demo
-kubectl exec curl -- curl -s -m 3 demo.k8s-study-host/     # host 칸도 걸었으면 → 응답 없음
-# 브라우저에서 내 주소 새로 고침 (입구 Traefik 은 traefik 칸)
+kubectl exec curl -- curl -s -m 3 demo/                    # 내 네임스페이스 → 내 demo
+kubectl exec curl -- curl -s -m 3 demo.k8s-study-host/     # host 네임스페이스도 걸었으면 → 응답 없음
+# 브라우저에서 내 주소 새로 고침 (Traefik 은 traefik 네임스페이스)
 ```
 
 나와야 할 화면 (예시)
 
 ```text
-(정책 전)  version  : 1.0      ← 옆 칸 demo 도 그냥 불린다 — 기본은 다 열림
-(내 칸)    version  : 1.0      ← 같은 칸은 됨
+(정책 전)  version  : 1.0      ← 옆 네임스페이스 demo 도 그냥 불린다 — 기본은 다 열림
+(내 네임스페이스)    version  : 1.0      ← 같은 네임스페이스는 됨
 (정책 뒤)  command terminated with exit code 28     ← 3초 동안 응답 없음(타임아웃)
-브라우저:  30초쯤 돌다가 Gateway Timeout             ← 입구도 다른 칸이라 막힘 (기다리지 말고 ⑤ 로)
+브라우저:  30초쯤 돌다가 Gateway Timeout             ← Traefik 도 다른 네임스페이스라 막힘 (기다리지 말고 ⑤ 로)
 ```
 
-**확인** — 네트워크 정책(파드로 들어오는 연결을 고르는 규칙)을 건 칸에는 같은 칸 파드만 닿고, 옆 칸 · 입구에서 오는 것은 응답 없이 막히는 것(고장 18)을 보면 됩니다.
+**확인** — 네트워크 정책(파드로 들어오는 연결을 고르는 규칙)을 건 네임스페이스에는 같은 네임스페이스 파드만 닿고, 옆 네임스페이스 · Traefik 에서 오는 것은 응답 없이 막히는 것(고장 18)을 보면 됩니다.
 
-**막히면** — 첫 줄부터 응답이 없으면 host 칸에 이미 정책(그대로 진행) · 그 뒤에도 열리면 아직 안 건 것 · 내 demo 도 막히면 podSelector 확인.
+**막히면** — 첫 줄부터 응답이 없으면 host 쪽에 이미 정책(그대로 진행) · 그 뒤에도 열리면 아직 안 건 것 · 내 demo 도 막히면 podSelector.
 
-### ⑤ 입구만 다시 열기
+### ⑤ Traefik 만 다시 열기
 
-traefik 칸에서 8080 으로 오는 것을 더 허용하고, 브라우저와 옆 칸을 다시 봅니다.
+traefik 네임스페이스에서 8080 으로 오는 것을 더 허용하고, 브라우저와 옆 네임스페이스를 다시 봅니다.
 
 ```powershell
 kubectl apply -f labs/17-security/allow-traefik.yaml
 kubectl get networkpolicy
 # 브라우저에서 내 주소 새로 고침 → 다시 열림
-kubectl exec curl -- curl -s -m 3 demo.k8s-study-host/     # 옆 칸은 여전히
+kubectl exec curl -- curl -s -m 3 demo.k8s-study-host/     # 옆 네임스페이스는 여전히
 ```
 
 나와야 할 화면 (예시)
@@ -616,11 +618,11 @@ PS> kubectl get networkpolicy
 NAME            POD-SELECTOR   AGE
 allow-traefik   <none>         5s
 same-ns-only    <none>         3m
-브라우저:  version : 1.0 · pod : demo-…      ← 입구 칸만 더 허용
-command terminated with exit code 28          ← 옆 칸 curl 은 그대로 막힘
+브라우저:  version : 1.0 · pod : demo-…      ← traefik 네임스페이스만 더 허용
+command terminated with exit code 28          ← 옆 네임스페이스 curl 은 그대로 막힘
 ```
 
-**확인** — 정책은 더해집니다 — '같은 칸, 또는 traefik 칸에서 8080'. 브라우저는 열리고 옆 칸은 막혀 있으면 됩니다.
+**확인** — 정책은 더해집니다 — '같은 네임스페이스, 또는 traefik 네임스페이스에서 8080'. 브라우저는 열리고 옆 네임스페이스는 막혀 있으면 됩니다.
 
 **막히면** — 브라우저가 그대로면 몇 초 뒤 다시 · 내 주소는 kubectl get ingress 의 HOSTS.
 
@@ -716,7 +718,7 @@ kubectl argo rollouts get rollout demo-prod          # α 줄 ✔ 뒤의 수 = �
 ```text
 브라우저 · Explore
 …restarts_total{namespace="k8s-study-user1", pod="demo-prod-6ff9dfbcd8-…"}  0   ← 새 버전 파드
-선이 여럿 = 사람마다 demo-prod 파드 넷 · 모두 0   ← 분석은 내 칸 · 새 버전 파드 줄만 더한다
+선이 여럿 = 사람마다 demo-prod 파드 넷 · 모두 0   ← 분석은 내 네임스페이스 · 새 버전 파드 줄만 더한다
 PS> kubectl get analysisrun
 NAME                       STATUS    AGE
 demo-prod-6ff9dfbcd8-2     Running   2m     ← 20초마다 묻는 중 (끝은 업데이트가 끝날 때)
@@ -828,15 +830,15 @@ pod/curl   1/1   Running   0   20d   (demo 둘 · demo-prod 넷)
 | Argo CD `Synced` 인데 `Degraded` | git 대로 맞췄는데 앱은 비정상 | 리소스 트리에서 파드 → EVENTS · LOGS (1~3회차 순서) · 고칠 땐 Revert 커밋 |
 | Argo CD `Suspended` | Rollout 이 단계 사이에서 일시정지하고 기다림 (고장 아님) | `kubectl argo rollouts get rollout` → promote 또는 abort |
 | Rollout `Degraded` · `RolloutAborted` | 분석이 실패했거나 사람이 abort (분석이면 Message 에 `Background analysis …` 가 붙음) | `kubectl describe analysisrun` 의 Message · 새 버전 파드의 describe |
-| `Error from server (Forbidden)` | 권한 없음 (RBAC) | 문구의 User · 동사 · 자원 · API 그룹 · 칸 — `kubectl auth can-i` |
+| `Error from server (Forbidden)` | 권한 없음 (RBAC) | 문구의 User · 동사 · 자원 · API 그룹 · 네임스페이스 — `kubectl auth can-i` |
 | `CreateContainerConfigError` | 컨테이너 설정이 맞지 않음 — 예: root 금지인데 이미지가 root | `kubectl describe pod` 맨 아래 Events |
 | `Error` · `CrashLoopBackOff` + 로그 `Read-only file system` | 읽기 전용 파일시스템인데 앱이 쓸 곳이 없음 | `kubectl logs --previous` 의 Caused by 줄 → 그 자리에 emptyDir |
-| 응답 없음(타임아웃 · `exit code 28`) | 네트워크 정책이 막음 (거절이 아니라 응답이 안 옴) | `kubectl get networkpolicy` · 보내는 쪽이 어느 칸인지 |
+| 응답 없음(타임아웃 · `exit code 28`) | 네트워크 정책이 막음 (거절이 아니라 응답이 안 옴) | `kubectl get networkpolicy` · 보내는 쪽이 어느 네임스페이스인지 |
 | `Warning: would violate PodSecurity` | Pod Security 의 restricted 기준에 빠진 줄 (경고만 · 막지 않음) | 문구가 알려 주는 securityContext 줄 |
 
 ## 끝나고
 
-마지막 회차입니다. 끝나면 클러스터는 통째로 지워집니다. 내 PC 에서는 `k8s-study/kubeconfig`(접속 파일)와 `accounts.txt` 를 지웁니다. 실습 파일 · 가이드는 공개 저장소(github.com/diqksrk/k8s-study)에 그대로 남아 복습할 수 있습니다.
+마지막 회차입니다. 끝나면 클러스터는 통째로 지워집니다. 내 PC 에서는 kubeconfig 파일 `k8s-study/kubeconfig`와 `accounts.txt` 를 지웁니다. 실습 파일 · 가이드는 공개 저장소(github.com/diqksrk/k8s-study)에 그대로 남아 복습할 수 있습니다.
 
 접속 설정도 지웁니다. 원래 쓰던 쿠버네티스 설정으로 돌아갑니다.
 

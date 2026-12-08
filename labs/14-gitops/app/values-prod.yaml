@@ -1,6 +1,6 @@
 # 실습 14. git 저장소(Gitea)의 app/values-prod.yaml 과 같은 내용 — 참고용 사본. 고치는 것은 브라우저의 Gitea 에서
 # prod 환경의 값 (Argo CD 의 내 앱 -prod · 수동 동기화 · 실습 15 ⑥ 에서 첫 동기화). 종합 실습(실습 18)에서 고치는 파일
-name: demo-prod      # 같은 칸에 dev 와 나란히 — 이름이 달라야 한다
+name: demo-prod      # 같은 네임스페이스에 dev 와 나란히 — 이름이 달라야 한다
 image:
   tag: "1.0"         # 버전 — dev 에서 본 버전을 여기로 옮기는 커밋 = 승격
 replicaCount: 4      # 4개라야 25% = 1개

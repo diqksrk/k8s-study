@@ -1,4 +1,4 @@
-# 실습 17 ②. root 로 도는 demo — securityContext 가 없다. 칸에 Pod Security 경고(warn=restricted)가 걸려 있어 apply 때 빠진 줄이 Warning 으로 나온다
+# 실습 17 ②. root 로 도는 demo — securityContext 가 없다. 네임스페이스에 Pod Security 경고(warn=restricted)가 걸려 있어 apply 때 빠진 줄이 Warning 으로 나온다
 apiVersion: apps/v1
 kind: Deployment
 metadata:

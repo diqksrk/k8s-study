@@ -1,5 +1,5 @@
 # 실습 15 ⑤. 단계 분석으로 자동 promote — AnalysisTemplate(무엇을 · 몇 초마다 · 어떤 값이면 통과인지 적은 파일). Prometheus 에 '새 버전 파드가 다시 시작했나' 를 15초마다 세 번 묻는다
-# 칸 이름(ns) · 새 버전 파드의 해시(hash)는 rollout-auto.yaml 의 Rollout 이 넣어 준다 — 그래서 이 파일은 누구나 같다
+# 네임스페이스 이름(ns) · 새 버전 파드의 해시(hash)는 rollout-auto.yaml 의 Rollout 이 넣어 준다 — 그래서 이 파일은 누구나 같다
 apiVersion: argoproj.io/v1alpha1
 kind: AnalysisTemplate
 metadata:

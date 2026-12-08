@@ -20,7 +20,7 @@ spec:
               - name: ns
                 valueFrom:
                   fieldRef:
-                    fieldPath: metadata.namespace    # 내 칸 이름
+                    fieldPath: metadata.namespace    # 내 네임스페이스 이름
               - name: hash
                 valueFrom:
                   podTemplateHashValue: Latest       # 새 버전 파드의 해시
