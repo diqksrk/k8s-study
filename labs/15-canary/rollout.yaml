@@ -50,7 +50,7 @@ metadata:
   name: canary
 spec:
   selector:
-    app: canary                        # 이전 버전 · 새 버전 파드를 모두 명단에 넣는다 → 파드 수만큼 나눠 받는다
+    app: canary                        # 이전 버전 · 새 버전 파드를 모두 엔드포인트에 넣는다 → 파드 수만큼 나눠 받는다
   ports:
     - port: 80
       targetPort: 8080

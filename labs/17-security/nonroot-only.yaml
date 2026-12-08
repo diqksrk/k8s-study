@@ -1,4 +1,4 @@
-# 실습 17 ② 고장 16. 'root 로 돌지 마라' 한 줄만 더했다 — 이미지가 root(uid 0)라 kubelet 이 컨테이너를 만들지 않는다
+# 실습 17 ② 고장 16(root 거부). 'root 로 돌지 마라' 한 줄만 더했다 — 이미지가 root(UID 0)라 kubelet 이 컨테이너를 만들지 않는다
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -6,7 +6,7 @@ metadata:
 spec:
   replicas: 1
   strategy:
-    type: Recreate                     # 옛 파드를 먼저 내리고 새 파드를 띄운다 — 파드가 늘 하나만 보이게
+    type: Recreate                     # 이전 파드를 먼저 내리고 새 파드를 띄운다 — 파드가 늘 하나만 보이게
   selector:
     matchLabels:
       app: secure

@@ -21,7 +21,7 @@ spec:
               podTemplateHashValue: Latest   # 새 버전 파드의 해시(rollouts-pod-template-hash) → 분석이 새 버전 파드만 센다
       steps:
         - setWeight: 25                # 4개 중 1개를 새 버전으로
-        - pause: {}                    # 사람이 보고 promote 할 때까지 (종합 실습 ④ ⑤)
+        - pause: {}                    # 사람이 보고 promote 할 때까지 (종합 실습 ③ ④)
         - setWeight: 50
         - pause: {duration: 30s}
   template:

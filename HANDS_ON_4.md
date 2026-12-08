@@ -1,14 +1,14 @@
 # 실습 가이드 — 쿠버네티스 스터디 4회차
 
-1~3회차에 만든 내 칸 · 내 앱(demo)을 이제 git 으로 배포하고(GitOps), 새 버전을 조금씩 내보내고(카나리 배포), 지킵니다(보안 기초). 마지막엔 커밋부터 카나리 분석까지 한 번에 이어 봅니다. 실습 번호는 14 · 15 · 17 · 18 입니다(16 은 3회차 종합 수리). 실습마다 일부러 망가뜨린 단계(고장 13 ~ 19)가 있습니다.
+1~3회차에 만든 내 칸 · 내 앱(demo)을 이제 git 으로 배포하고(GitOps), 새 버전을 일부 파드에만 먼저 내보내고(카나리 배포), 지킵니다(보안 기초). 마지막엔 커밋부터 카나리 분석까지 한 번에 이어 봅니다. 실습 번호는 14 · 15 · 17 · 18 입니다(16 은 3회차 종합 수리). 실습마다 일부러 망가뜨린 단계(고장 13 ~ 19)가 있습니다.
 
 | 실습 | 폴더 | 하는 일 |
 |---|---|---|
 | 0. 준비 | — | 계정 파일 · 실습 파일 · 카나리 도구 받기, 3회차 끝 모습 확인, 브라우저 로그인 |
-| 14. GitOps — Argo CD | `labs/14-gitops` | 손으로 만든 demo 치우기, 첫 SYNC, git 으로 2.0, Revert, 고장 13 (Self Heal 이 되돌림) · 14 (없는 버전 — 롤링이 멈춤) |
-| 15. 카나리 배포 — Argo Rollouts | `labs/15-canary` | 카나리 25% · promote, 고장 15 (멈춘 카나리), 지표가 통과하면 자동 promote (인라인 분석) |
-| 17. 보안 기초 | `labs/17-security` | 내 권한 보기, 고장 16 (root 거부) · 17 (읽기 전용 파일시스템) · 18 (같은 칸만 — 입구까지 막힘), 입구만 다시 열기 |
-| 18. 종합 실습 | `labs/18-final` | prod 첫 SYNC, dev → prod 승격, 25% 에서 숫자 보기, 고장 19 (분석이 멈춘 카나리 — 자동 abort), git revert |
+| 14. GitOps — Argo CD | `labs/14-gitops` | 손으로 만든 demo 치우기, 첫 동기화, git 으로 2.0, Revert, 고장 13 (Self Heal 이 되돌림) · 14 (없는 버전 — 롤링이 멈춤) |
+| 15. 카나리 배포 — Argo Rollouts | `labs/15-canary` | 카나리 25% · promote, 고장 15 (멈춘 카나리), 단계 분석이 통과하면 자동 promote, Argo CD 로 같은 카나리 (prod 첫 동기화) |
+| 17. 보안 기초 | `labs/17-security` | 내 권한 보기, 고장 16 (root 거부) · 17 (읽기 전용 파일시스템) · 18 (같은 칸만 받는 네트워크 정책 — 입구까지 막힘), 입구만 다시 열기 |
+| 18. 종합 실습 | `labs/18-final` | dev → prod 승격, 25% 에서 분석이 보는 지표 보기, promote, 고장 19 (분석이 abort 한 카나리), git revert |
 
 ## 실습 0. 준비
 
@@ -16,7 +16,7 @@
 
 ### ① 계정 · 실습 파일 · 도구 받기
 
-내 PC 에 맞는 칸 하나만 합니다. 다시 쳐도 괜찮습니다.
+내 PC 에 맞는 쪽 하나만 합니다. 다시 쳐도 괜찮습니다.
 
 **Windows** — PowerShell 에서 한 줄씩:
 
@@ -103,7 +103,7 @@ Gitea · 내 저장소 k8s-study-gitops → app/
 Chart.yaml  values.yaml  values-dev.yaml  values-prod.yaml  templates/ (템플릿 다섯)
 Argo CD · Applications
 user1-demo   ♥ Healthy            OutOfSync(노란 화살표)   ← 손으로 만든 demo 가 git 과 다름
-user1-prod   Missing(노란 유령)   OutOfSync(노란 화살표)   ← 아직 한 번도 맞추지 않음 (종합 실습에서)
+user1-prod   Missing(노란 유령)   OutOfSync(노란 화살표)   ← 아직 한 번도 동기화 안 함 (실습 15 ⑥ 에서)
 ```
 
 **확인** — 내 앱 둘(-demo · -prod)만 보이면 됩니다. 남의 앱은 보이지 않고, 남의 저장소는 보이기만 하고 고쳐지지 않습니다.
@@ -113,7 +113,7 @@ user1-prod   Missing(노란 유령)   OutOfSync(노란 화살표)   ← 아직 �
 - 터미널은 Windows 는 **Windows Terminal + PowerShell**, Mac 은 기본 **터미널**입니다. 새 탭은 Windows `Ctrl+Shift+T`, Mac `Cmd+T`. 새 탭은 `cd ~/k8s-study` 부터 칩니다.
 - 브라우저 주소(Gitea · Argo CD · Grafana)는 누구나 같습니다. Gitea · Argo CD 는 `accounts.txt` 의 같은 아이디 · 비밀번호로 로그인하고, Grafana 는 로그인이 없습니다.
 - `# Gitea → …` · `# Argo CD → …` 처럼 `#` 으로 시작하는 줄은 치는 명령이 아니라 **브라우저에서 누를 곳**입니다.
-- 명령 칸은 **한 줄씩** 칩니다. 작은따옴표(`'`)는 그대로 둡니다.
+- 명령은 **한 줄씩** 칩니다. 작은따옴표(`'`)는 그대로 둡니다.
 
 **읽는 법** — 단계마다 **할 일 → 명령 → 나와야 할 화면 → 확인** 순서입니다. 나와야 할 화면은 예시라서 파드 이름 · 커밋 해시 · 숫자 · 시각은 사람마다 다릅니다. **(먼저 끝났으면)** 이 붙은 단계는 건너뛰어도 다음 단계에 지장이 없습니다.
 
@@ -121,7 +121,7 @@ user1-prod   Missing(노란 유령)   OutOfSync(노란 화살표)   ← 아직 �
 
 ## 실습 14. GitOps — Argo CD — `labs/14-gitops`
 
-오늘부터 demo 는 kubectl 로 만들지 않습니다. 내 git 저장소(Gitea `k8s-study-gitops`)의 값 파일을 브라우저에서 고쳐 커밋하면 Argo CD 가 내 칸을 그 파일대로 맞춥니다. 고치는 파일은 `app/values-dev.yaml` 하나이고, `labs/14-gitops` 폴더는 저장소와 같은 헬름 차트의 참고용 사본입니다. Argo CD 의 내 앱은 둘입니다 — `-demo`(dev · 이 실습) 와 `-prod`(prod · 실습 18). 탭을 두 개 씁니다(① 지켜보기 · ② 명령).
+오늘부터 demo 는 kubectl 로 만들지 않습니다. 내 git 저장소(Gitea `k8s-study-gitops`)의 값 파일을 브라우저에서 고쳐 커밋하면 Argo CD 가 내 칸을 그 파일대로 맞춥니다. 이것을 **동기화**(git 에 적힌 대로 클러스터에 apply)라고 부릅니다. ① ~ ④ 는 **수동 동기화**(사람이 SYNC 버튼을 눌러야 apply)이고, ⑤ 에서 **자동 동기화**(git 이 바뀌면 Argo CD 가 저절로 apply)와 **Self Heal**(누가 kubectl 로 바꾼 것을 git 대로 되돌림)을 켭니다. 되돌릴 때는 **revert**(커밋을 거꾸로 하는 새 커밋)를 씁니다 — ⑥ 에서 Argo CD 의 **Rollback** 버튼(예전 동기화로 되돌림 · git 은 그대로)을 왜 쓰지 않는지 봅니다. Argo CD 화면에서 자주 보는 말: `Synced`(git 과 같음) · `OutOfSync`(git 과 다름) · `Healthy`(앱이 제대로 돎) · REFRESH(git 을 지금 다시 읽기 · apply 는 안 함) · 리소스 트리(앱이 만든 오브젝트를 나무 모양으로 그린 화면). 고치는 파일은 `app/values-dev.yaml` 하나이고, `labs/14-gitops` 폴더는 저장소와 같은 헬름 차트의 참고용 사본입니다(템플릿 = 값을 끼우는 YAML 파일). Argo CD 의 내 앱은 둘입니다 — `-demo`(dev · 이 실습) 와 `-prod`(prod · 실습 15 ⑥ 에서 처음 동기화 · 실습 18). 탭을 두 개 씁니다(① 지켜보기 · ② 명령).
 
 ### ① 손으로 만든 demo 치우기
 
@@ -144,13 +144,13 @@ Argo CD
 user1-demo   Missing(노란 유령)   OutOfSync(노란 화살표)   ← git 에는 있는데 클러스터에는 없음
 ```
 
-**확인** — 내 -demo 앱이 Missing · OutOfSync 가 되면 됩니다. 브라우저의 내 주소도 지금은 404 입니다.
+**확인** — 내 -demo 앱이 Missing(클러스터에 없음) · OutOfSync(git 과 다름)가 되면 됩니다. 브라우저의 내 주소도 지금은 404 입니다.
 
-**막히면** — Missing 이 안 보이면 앱 카드의 REFRESH · 남의 앱은 목록에 없습니다.
+**막히면** — Missing 이 안 보이면 앱 카드의 REFRESH(git 을 지금 다시 읽기) · 남의 앱은 목록에 없습니다.
 
-### ② 첫 SYNC — git 대로 만들기
+### ② 첫 동기화 — git 대로 만들기
 
-Argo CD 에서 내 -demo 앱을 열어 SYNC → SYNCHRONIZE 를 누르고 kubectl 로 봅니다.
+Argo CD 에서 내 -demo 앱을 열어 SYNC → SYNCHRONIZE 를 누르고(git 대로 apply) kubectl 로 봅니다.
 
 ```powershell
 # Argo CD → 내 -demo 앱 카드 → 위의 SYNC → 오른쪽 창의 SYNCHRONIZE
@@ -167,19 +167,19 @@ PS> kubectl get deploy,svc,ingress demo
 deployment.apps/demo   2/2     2            2           1m       ← values-dev.yaml 의 replicaCount 2
 ```
 
-**확인** — Synced · Healthy 가 되고 demo 가 2/2 면 됩니다. Healthy 는 Argo CD 가 우리 readiness 를 읽은 결과입니다.
+**확인** — Synced(git 과 같음) · Healthy(앱이 제대로 돎)가 되고 demo 가 2/2 면 됩니다. Healthy 는 Argo CD 가 우리 readiness 를 읽은 결과입니다.
 
-**막히면** — Progressing 이 오래면 파드가 뜨는 중(1분 안팎) · 트리에서 파드를 누르면 EVENTS · LOGS 탭.
+**막히면** — Progressing 이 오래면 파드가 뜨는 중(1분 안팎) · 리소스 트리에서 파드를 누르면 EVENTS · LOGS 탭.
 
 ### ③ git 으로 2.0 — 브라우저에서 커밋
 
-탭 ① 에 지켜보기(첫 줄)를 켜고, Gitea 에서 값 파일의 버전 1.0 → 2.0 커밋 뒤 Argo CD 에서 맞춥니다.
+탭 ① 에 지켜보기(첫 줄)를 켜고, Gitea 에서 버전 1.0 → 2.0 을 커밋한 뒤 Argo CD 에서 동기화합니다.
 
 ```powershell
 kubectl exec -it curl -- sh -c 'while true; do curl -s -m1 demo/ | grep ver || echo FAIL; sleep 0.5; done'
 # Gitea → k8s-study-gitops → app → values-dev.yaml → 연필(파일 수정)
 # tag: "1.0" → "2.0" (따옴표는 그대로) → 맨 아래 '변경 내용을 커밋'
-# Argo CD → REFRESH → DIFF(바뀐 줄 보기) → SYNC → SYNCHRONIZE
+# Argo CD → REFRESH(git 다시 읽기) → DIFF(바뀐 줄 보기) → SYNC → SYNCHRONIZE
 ```
 
 나와야 할 화면 (예시)
@@ -192,13 +192,13 @@ Argo CD · DIFF
 version  : 1.0  …  version  : 2.0     ← 섞였다가 2.0 만 · FAIL 없음
 ```
 
-**확인** — 값 한 줄을 커밋했는데 이미지 줄이 바뀌어 2.0 이 되고 FAIL 이 없으면 됩니다. 템플릿에 3회차 실습 11 의 readiness · preStop 이 들어 있어서입니다.
+**확인** — 값 한 줄을 커밋했는데 이미지 줄이 바뀌어 2.0 이 되고 FAIL 이 없으면 됩니다. 템플릿(값을 끼우는 YAML 파일)에 3회차 실습 11 의 readiness · preStop 이 들어 있어서입니다.
 
 **막히면** — 이미지가 …:2 면 따옴표가 빠진 것 · REFRESH 뒤에도 Synced 면 커밋이 안 된 것 · 안 눌러도 30초~1분 뒤 저절로 OutOfSync.
 
-### ④ 되돌리기 = git
+### ④ Revert — 되돌리기도 커밋으로
 
-방금 커밋을 되돌리는 새 커밋을 만들고 SYNC 해서 1.0 으로 돌아갑니다.
+방금 커밋을 거꾸로 하는 새 커밋(Revert)을 만들고, SYNC 를 눌러 1.0 으로 돌아갑니다.
 
 ```powershell
 # Gitea → 커밋 목록 → 방금 커밋 → 작업 ▾ → Revert → (창) Revert → 변경 내용을 커밋
@@ -216,13 +216,13 @@ app/values-dev.yaml 업데이트        ← ③ 의 커밋 (Gitea 가 붙인 기
 version  : 2.0  …  version  : 1.0
 ```
 
-**확인** — 탭 ① 이 1.0 이 되고 git 에 되돌린 커밋이 하나 더 남으면 됩니다 — 2회차 undo 와 달리 git 도 1.0.
+**확인** — 탭 ① 이 1.0 이 되고 git 에 revert 커밋이 하나 더 남으면 됩니다 — 2회차 undo(클러스터만 이전으로)와 달리 git 도 1.0.
 
 **막히면** — 커밋 목록 주소는 …/k8s-study-gitops/commits/branch/main · SYNC 뒤에도 2.0 이면 REFRESH 부터.
 
 ### ⑤ 고장 13 — 고쳐도 되돌아간다
 
-Argo CD 에서 자동 동기화와 Self Heal 을 켠 뒤, kubectl 로 demo 를 5개로 늘려 봅니다.
+자동 동기화(git 이 바뀌면 저절로 apply)와 Self Heal 을 켠 뒤, kubectl 로 demo 를 5개로 늘려 봅니다.
 
 ```powershell
 # Argo CD → 내 -demo 앱 → DETAILS → SYNC POLICY → ENABLE AUTO-SYNC 체크 → OK → SELF HEAL 체크 → OK
@@ -242,9 +242,9 @@ Normal  ScalingReplicaSet  25s  deployment-controller  Scaled up replica set dem
 Normal  ScalingReplicaSet  23s  deployment-controller  Scaled down replica set demo-7b6f8d9c5 from 5 to 2
 ```
 
-**확인** — 누가 되돌렸는지(Argo CD 의 Self Heal)와, 5개가 필요하면 어디를 고치는지(git 의 values-dev.yaml · replicaCount) 말할 수 있으면 성공.
+**확인** — 누가 되돌렸는지(Self Heal — kubectl 로 바꾼 것을 git 대로 되돌림)와, 5개가 필요하면 어디를 고치는지(git 의 values-dev.yaml · replicaCount) 말할 수 있으면 성공.
 
-**막히면** — 2/2 만 보이면 이미 되돌아간 것(describe 의 Events 두 줄) · 되풀이하면 2 → 6 → 18초로 늦어짐 · 끝내 안 돌아오면 SELF HEAL 이 꺼진 것.
+**막히면** — 2/2 만 보이면 이미 되돌아간 것(describe 의 Events 두 줄) · 되풀이하면 2 → 6 → 18초로 늦어짐 · 끝내 안 돌아오면 Self Heal 이 꺼진 것.
 
 ### ⑥ 고장 14 — 없는 버전이 나갔다
 
@@ -252,7 +252,7 @@ Normal  ScalingReplicaSet  23s  deployment-controller  Scaled down replica set d
 
 ```powershell
 # Gitea → app/values-dev.yaml → tag: "1.0" → "3.0" → 커밋   (SYNC 는 안 누름 — 30초~1분 뒤 저절로)
-kubectl get pods -l app=demo                        # 새 파드 하나만 못 뜸 · 옛 파드 둘은 그대로
+kubectl get pods -l app=demo                        # 새 파드 하나만 못 뜸 · 이전 파드 둘은 그대로
 # Argo CD → 내 -demo 앱 → HISTORY AND ROLLBACK → 위에서 둘째 줄(바로 전 배포)의 ⋮ → Rollback
 #     → 창의 문구를 읽고 Cancel   (맨 윗줄은 지금 배포라 메뉴가 Redeploy)
 # 고치기: Gitea 커밋 목록 → 방금 커밋 → Revert → 커밋   (30초~1분 뒤 저절로 1.0)
@@ -269,9 +269,9 @@ Degraded(빨간 깨진 하트) 60초 뒤   ✓ Synced   ← git 대로 맞췄는
 Rollback 창: Auto-Sync needs to be disabled in order for rollback to occur. …   → Cancel
 ```
 
-**확인** — 자동으로 나갔지만 롤링이 멈춰 이전 버전이 계속 일했고, 고치는 길은 Revert 커밋(Rollback 버튼은 자동 동기화를 꺼야 해서 git 과 어긋남)이라고 말할 수 있으면 성공.
+**확인** — 자동으로 나갔지만 롤링이 멈춰 이전 버전이 계속 일했고, 고치는 길은 Revert 커밋(Rollback 버튼은 git 은 그대로 두고 자동 동기화까지 꺼야 함)이라고 말할 수 있으면 성공.
 
-**막히면** — Rollback 창에서 OK 를 눌렀으면 ⑤ 처럼 AUTO-SYNC 를 다시 켜기 · 1분이 지나도 그대로면 앱 카드의 REFRESH.
+**막히면** — Rollback 창에서 OK 를 눌렀으면 ⑤ 처럼 자동 동기화(ENABLE AUTO-SYNC)를 다시 켜기 · 1분이 지나도 그대로면 REFRESH.
 
 ### 정리 — 쉬는 시간 전에
 
@@ -290,13 +290,13 @@ pod/curl                    1/1     Running   0          20d
 pod/demo-7b6f8d9c5-q4d62    1/1     Running   0          13m      (demo 둘)
 ```
 
-**확인** — demo 2/2 와 curl 만 있으면 됩니다. 이제 demo 는 kubectl 로 고쳐도 되돌아갑니다.
+**확인** — demo 2/2 와 curl 만 있으면 됩니다. 이제 demo 를 kubectl 로 고치면 Self Heal 이 git 대로 되돌립니다.
 
 ---
 
 ## 실습 15. 카나리 배포 — Argo Rollouts — `labs/15-canary`
 
-디플로이먼트 대신 Rollout 으로 새 버전을 파드 4개 중 1개에만 먼저 내보내고, 보고 나서 나머지를 바꿉니다. 마지막 ⑤ 는 사람 대신 지표(새 버전 파드가 다시 시작한 횟수)가 통과하면 자동으로 promote 됩니다(인라인 분석). 명령은 `kubectl argo rollouts …` 입니다. 탭을 두 개 씁니다(① 지켜보기 · ② 명령).
+**카나리 배포**는 새 버전을 일부 파드에만 먼저 내보내고, 보고 나서 나머지를 바꾸는 방법입니다. 디플로이먼트 대신 **Rollout**(디플로이먼트 자리에 쓰는 Argo Rollouts 의 오브젝트 · 카나리 단계를 적을 수 있음)으로 파드 4개 중 1개만 먼저 바꿉니다. 단계 사이에서 Rollout 이 **일시정지**(pause)하면 사람이 **promote**(다음 단계로 넘기기)하거나 **abort**(카나리를 중단하고 새 버전 파드를 0 으로 · 이전 버전만 남김)합니다. ⑤ 는 사람 대신 **분석**(Prometheus 에 지표를 물어 통과 · 실패를 정하는 기능)을 씁니다 — 카나리 단계 사이에 끼워 넣은 **단계 분석**이 새 버전 파드의 다시 시작 수를 15초마다 세 번 묻고, 모두 0 이라 통과하면 자동으로 promote 됩니다. 무엇을 · 몇 초마다 · 어떤 값이면 통과인지는 AnalysisTemplate 에 적고, 분석 한 번의 실행 기록은 AnalysisRun 에 남습니다. ① ~ ⑤ 의 명령은 `kubectl argo rollouts …` 입니다. 마지막 ⑥ 은 같은 카나리를 이번엔 Argo CD 로 — 먼저 ① ~ ⑤ 의 canary 를 지워 파드 자리를 비우고, 내 `-prod` 앱을 처음 동기화해서 Rollout `demo-prod` 4개를 띄웁니다. 이 prod 는 지우지 않고 실습 18 에서 이어 씁니다. 탭을 두 개 씁니다(① 지켜보기 · ② 명령).
 
 ### ① 카나리 띄우기
 
@@ -319,9 +319,9 @@ NAME                                KIND        STATUS     AGE    INFO
       ├──□ canary-59699447d9-2sh78  Pod         ✔ Running  105s   ready:1/1    (파드 넷)
 ```
 
-**확인** — Status 가 Healthy 이고 탭 ① 에 version : 1.0 이 흐르면 됩니다. 탭 ① 은 서비스 canary 를 부릅니다.
+**확인** — Status 가 Healthy 이고 탭 ① 에 version : 1.0 이 흐르면 됩니다. Rollout 은 디플로이먼트 자리에 쓰는 오브젝트로, 카나리 단계를 적을 수 있습니다.
 
-**막히면** — Progressing 이면 파드가 뜨는 중 · 탭 ① 에 반복이 돌면 Ctrl+C 먼저 · FAIL 은 서비스 canary 가 아직 비어서.
+**막히면** — Progressing 이면 파드가 뜨는 중 · 탭 ① 에 반복이 돌면 Ctrl+C 먼저 · FAIL 은 서비스 canary 에 아직 파드가 없어서.
 
 ### ② 25% 만 새 버전으로
 
@@ -344,7 +344,7 @@ Step:            1/4     SetWeight: 25     ActualWeight: 25     Updated: 1 · Cu
 version : 1.0 · 1.0 · 1.0 · 2.0 …     ← 넷에 하나꼴로 2.0 · FAIL 없음
 ```
 
-**확인** — Paused · Step 1/4(첫 단계를 마치고 일시정지) · 2.0 하나 · 1.0 셋(모두 4개)이면 됩니다. 기다리는 동안 새 버전을 보고 promote 할지 정합니다.
+**확인** — Paused · Step 1/4(첫 단계를 마치고 일시정지) · 2.0 하나 · 1.0 셋(모두 4개)이면 됩니다. 일시정지한 동안 새 버전을 보고 promote(다음 단계로 넘기기)할지 정합니다.
 
 **막히면** — apply 가 unchanged 면 파일을 저장 안 한 것 → 저장하고 다시 apply · Progressing 이 길면 새 파드가 뜨는 중.
 
@@ -362,7 +362,7 @@ kubectl argo rollouts get rollout canary --watch    # Healthy 까지 · Ctrl+C
 ```text
 PS> kubectl argo rollouts promote canary
 rollout 'canary' promoted
-Step: 2/4 (SetWeight 50) → 3/4 (30초) → 4/4      ← 앞 숫자 = 마친 단계 수
+Step: 2/4 (SetWeight 50) → 3/4 (30초) → 4/4      ← 앞의 2 · 3 · 4 = 마친 단계 수
 Status:          ✔ Healthy      ← 2.0 × 4 가 이제 stable
 ```
 
@@ -370,7 +370,7 @@ Status:          ✔ Healthy      ← 2.0 × 4 가 이제 stable
 
 ### ④ 고장 15 — 멈춘 카나리
 
-2회차 고장 8 과 같은 새 버전을 카나리로 내보냅니다. 60초 뒤의 상태를 보고 abort 합니다.
+2회차 고장 8 의 새 버전을 카나리로 내보내고, 60초 뒤 상태를 보고 abort(새 버전 파드를 0 으로)합니다.
 
 ```powershell
 kubectl apply -f labs/15-canary/rollout-broken.yaml
@@ -390,17 +390,17 @@ Message:  ProgressDeadlineExceeded: ReplicaSet "canary-656b7c6678" has timed out
 탭 ①  version : 2.0 만 · FAIL 없음
 ```
 
-**확인** — 새 버전 파드가 준비되지 않아 25% 로 가는 첫 단계에서 멈추고(실제 0%), 60초 뒤 Degraded, 그동안 이전 버전(2.0 셋)만 일했다고 말할 수 있으면 성공.
+**확인** — 새 버전 파드가 준비되지 않아 25% 로 가는 첫 단계에서 멈추고(실제 0%), 60초 뒤 Degraded(기한 안에 못 됨), 그동안 이전 버전(2.0 셋)만 일했다고 말할 수 있으면 성공.
 
 **막히면** — 원인은 새 버전 파드의 describe(Readiness probe failed) · abort 뒤에도 Degraded 인 건 마지막 줄 apply 로 풂.
 
-### ⑤ 지표가 넘긴다 — 자동 promote
+### ⑤ 단계 분석으로 자동 promote
 
-AnalysisTemplate 과 인라인 분석을 넣은 Rollout(1.0)을 apply 하고, promote 없이 지켜봅니다.
+AnalysisTemplate 과 단계 분석을 넣은 Rollout(1.0)을 apply 하고, promote 없이 지켜봅니다.
 
 ```powershell
-kubectl apply -f labs/15-canary/analysis.yaml       # AnalysisTemplate — Prometheus 에 묻는 쿼리
-kubectl apply -f labs/15-canary/rollout-auto.yaml   # 25% → 분석 → 50% → 20초 → 100%
+kubectl apply -f labs/15-canary/analysis.yaml       # AnalysisTemplate — 무엇을 · 몇 초마다 · 통과 기준
+kubectl apply -f labs/15-canary/rollout-auto.yaml   # 25% → 단계 분석(통과해야 다음) → 50% → 20초 → 100%
 kubectl argo rollouts get rollout canary --watch    # Healthy 까지 · Ctrl+C
 kubectl get analysisrun
 ```
@@ -409,7 +409,7 @@ kubectl get analysisrun
 
 ```text
 PS> kubectl argo rollouts get rollout canary --watch
-Step: 1/4   SetWeight: 25     ← 분석 중 (15초마다 세 번 묻기)
+Step: 1/4   SetWeight: 25     ← 단계 분석 중 (Prometheus 에 15초마다 세 번 물음)
 │  └──α canary-59699447d9-5-1  AnalysisRun   ✔ Successful   45s   ✔ 3
 Status:          ✔ Healthy   Step: 4/4   SetWeight: 100     ← promote 를 안 눌렀는데 끝까지
 PS> kubectl get analysisrun
@@ -417,17 +417,44 @@ NAME                     STATUS       AGE
 canary-59699447d9-5-1    Successful   1m
 ```
 
-**확인** — promote 없이 Healthy 까지 가고 AnalysisRun 이 Successful(측정 세 번 ✔)이면 됩니다. 사람 대신 지표(새 버전 다시 시작 0)가 통과해 자동으로 promote 됐습니다.
+**확인** — promote 없이 Healthy 까지 가고 AnalysisRun(분석 한 번의 실행 기록)이 Successful(측정 세 번 ✔)이면 됩니다. 분석이 통과해서(새 버전 다시 시작 수 0) 사람 대신 자동으로 promote 됐습니다.
 
 **막히면** — AnalysisRun 이 Error 면 kubectl describe analysisrun 의 Message(주소 · 쿼리) · 1.0 이 이미 stable 이면 단계 없이 끝남.
 
-### ⑥ 대시보드 (먼저 끝났으면)
+### ⑥ Argo CD 로 같은 카나리
+
+탭 ① 은 Ctrl+C 로 끄고 canary 를 지운 뒤, 내 -prod 앱을 동기화해 Rollout demo-prod 4개를 봅니다.
+
+```powershell
+kubectl delete -f labs/15-canary/rollout-auto.yaml -f labs/15-canary/analysis.yaml --ignore-not-found
+# Argo CD → 내 -prod 앱 → SYNC → SYNCHRONIZE → 리소스 트리
+kubectl argo rollouts get rollout demo-prod          # Healthy · 1.0 × 4 가 될 때까지 몇 번
+kubectl get ingress demo-prod                        # HOSTS 의 prod 주소를 브라우저에
+```
+
+나와야 할 화면 (예시)
+
+```text
+rollout… "canary" deleted   service "canary" deleted   analysistemplate… "canary-restarts" deleted
+Argo CD
+user1-prod   ♥ Healthy   ✓ Synced     리소스 트리: rollout demo-prod · analysistemplate · svc · ing
+PS> kubectl argo rollouts get rollout demo-prod
+Status:          ✔ Healthy          Step: 4/4     SetWeight: 100     ← 1.0 파드 넷
+PS> kubectl get ingress demo-prod
+demo-prod   traefik   prod.user1.54-116-91-235.sslip.io   …   80   1m
+```
+
+**확인** — canary 는 지워지고, 같은 차트 · 다른 값 파일로 prod 는 Rollout 1.0 × 4 · prod 주소에 version : 1.0 이면 됩니다. 카나리 단계는 종합 실습에서 버전을 커밋할 때 봅니다.
+
+**막히면** — 처음 뜨는 Rollout 은 단계 없이 바로 100% · 파드 넷이 뜨는 데 1분 안팎 · Pending 이면 kubectl get pods 에 canary 가 남았는지.
+
+### ⑦ 대시보드 (먼저 끝났으면)
 
 같은 도구로 브라우저 화면을 엽니다. 단계 막대와 Promote · Abort 버튼이 있습니다.
 
 ```powershell
 kubectl argo rollouts dashboard                     # 끌 때 Ctrl+C
-# 브라우저  http://localhost:3100/rollouts → 위 NAMESPACE 입력란에 내 칸 이름 → canary
+# 브라우저  http://localhost:3100/rollouts → 위 NAMESPACE 입력란에 내 칸 이름 → demo-prod
 ```
 
 나와야 할 화면 (예시)
@@ -437,14 +464,13 @@ PS> kubectl argo rollouts dashboard
 INFO[0000] Argo Rollouts Dashboard is now available at http://127.0.0.1:3100/rollouts
 ```
 
-**확인** — 내 칸의 canary 가 단계 막대와 같이 보이면 됩니다. 내 PC 에서만 열리는 화면입니다.
+**확인** — 내 칸의 demo-prod 가 단계 막대와 같이 보이면 됩니다. 버튼은 누르지 않습니다(prod 는 종합 실습에서) · 내 PC 에서만 열리는 화면.
 
-### 정리 — 보안 블록 전에
+### 정리 — 쉬는 시간 전에
 
-탭 ① 의 반복은 Ctrl+C 로 끄고, 카나리와 AnalysisTemplate 을 지웁니다.
+탭 ① 반복 · ⑦ 대시보드가 아직 돌면 Ctrl+C 로 끄고 남은 파드를 봅니다. 지우는 것은 없습니다.
 
 ```powershell
-kubectl delete -f labs/15-canary/rollout-auto.yaml -f labs/15-canary/analysis.yaml
 kubectl get pods
 ```
 
@@ -453,17 +479,17 @@ kubectl get pods
 ```text
 PS> kubectl get pods
 curl                    1/1     Running   0          20d
-demo-7b6f8d9c5-q4d62    1/1     Running   0          40m       ← Argo CD 가 띄운 demo
-demo-7b6f8d9c5-x8l2m    1/1     Running   0          40m
+demo-7b6f8d9c5-q4d62    1/1     Running   0          40m       ← Argo CD 가 띄운 dev (demo 둘)
+demo-prod-5c588657f6-…  1/1     Running   0          3m        ← ⑥ 의 prod (넷 · 종합 실습에서 이어 씀)
 ```
 
-**확인** — curl 1개와 demo 2개(Argo CD 가 띄운 것)만 남으면 됩니다. 분석 기록(AnalysisRun)도 Rollout 과 같이 지워집니다.
+**확인** — curl 1개 · demo 2개 · demo-prod 4개(둘 다 Argo CD 가 띄운 것)만 있고 canary 가 없으면 됩니다.
 
 ---
 
 ## 실습 17. 보안 기초 — 권한 · root · 정책 — `labs/17-security`
 
-내 접속 파일이 누구이고 무엇을 해도 되는지 묻고(RBAC), root 로 도는 demo 를 root 없이 · 파일시스템에 못 쓰게 바꾸고(securityContext), 다른 칸에서 내 앱으로 못 들어오게 막습니다(NetworkPolicy). ② ③ 의 파일 다섯은 같은 디플로이먼트 `secure` 를 한 줄씩 더해 가며 고친 것이라 차례대로 apply 합니다(apply 할 때마다 옛 파드를 먼저 내려서 파드는 늘 하나만 보입니다). ④ 는 순서가 다릅니다 — 다 같이 host 칸 demo 를 먼저 불러 보고, host 칸에 정책이 걸린 뒤 다시 불러 봅니다.
+내 접속 파일이 누구이고 무엇을 해도 되는지 묻고(**RBAC** — 누가 · 무엇을 · 어느 칸에서 할 수 있나를 적는 권한 규칙), root 로 도는 demo 를 root 없이 · 파일시스템에 못 쓰게 바꾸고(securityContext), 다른 칸에서 내 앱으로 못 들어오게 막습니다(**네트워크 정책** — 파드로 들어오고 나가는 연결을 고르는 규칙 · NetworkPolicy). 접속 파일의 '나' 는 사람이 아니라 칸의 **ServiceAccount**(파드 · 프로그램이 쓰는 계정)입니다. 칸마다 **Pod Security**(칸에 라벨 한 줄로 파드 스펙을 검사)가 restricted 기준으로 경고만 하게 걸려 있어서, apply 할 때 Warning 이 나와도 막지는 않습니다. ② ③ 의 파일 다섯은 같은 디플로이먼트 `secure` 를 한 줄씩 더해 가며 고친 것이라 차례대로 apply 합니다(apply 할 때마다 이전 파드를 먼저 내려서 파드는 늘 하나만 보입니다). ③ 의 **emptyDir** 은 파드와 같이 생겼다 사라지는 빈 디렉터리입니다. ④ 는 순서가 다릅니다 — 다 같이 host 칸 demo 를 먼저 불러 보고, host 칸에 정책이 걸린 뒤 다시 불러 봅니다. 정책에 막히면 거절이 아니라 응답 없음(타임아웃)입니다.
 
 ### ① 내 권한 보기
 
@@ -474,14 +500,14 @@ kubectl auth whoami
 kubectl auth can-i create deployments               # 내 칸에 디플로이먼트 만들기
 kubectl auth can-i get pods -n k8s-study-host        # 옆 칸(host 칸) 보기
 kubectl auth can-i get secrets                      # 내 칸의 시크릿 읽기
-kubectl get rolebindings                            # 권한을 묶은 것 보기
+kubectl get rolebindings                            # 권한을 누구에게 줬는지(RoleBinding) 보기
 ```
 
 나와야 할 화면 (예시)
 
 ```text
 PS> kubectl auth whoami
-Username    system:serviceaccount:k8s-study-user1:participant     ← 사람이 아니라 칸의 계정
+Username    system:serviceaccount:k8s-study-user1:participant     ← 사람이 아니라 칸의 ServiceAccount
 can-i  →  yes  /  no  /  yes                ← 내 칸은 되고 · 옆 칸은 안 되고 · 시크릿은 읽힌다
 PS> kubectl get rolebindings
 Error from server (Forbidden): rolebindings.rbac.authorization.k8s.io is forbidden:
@@ -491,7 +517,7 @@ in API group "rbac.authorization.k8s.io" in the namespace "k8s-study-user1"
 
 **확인** — Forbidden 문구에서 누가(User) · 동사(list) · 자원(rolebindings) · API 그룹 · 칸 다섯을 짚을 수 있으면 성공.
 
-**막히면** — whoami 가 없는 명령이면 kubectl 버전이 옛것 — kubectl version 이 1.28 이상이어야 함.
+**막히면** — whoami 가 없는 명령이면 kubectl 이 오래된 것 — kubectl version 이 1.28 이상이어야 함.
 
 ### ② 고장 16 — root 로 돌지 마라
 
@@ -519,7 +545,7 @@ uid=1000(ubuntu) gid=1000(ubuntu) groups=1000(ubuntu),…   ← root 아님 · �
 
 **확인** — root 금지만 적으면 kubelet 이 띄우지 않고(고장 16), UID 까지 적으면 uid=1000 으로 돕니다.
 
-**막히면** — Warning 은 막지 않고 알려만 줍니다(만들어짐) · secure.yaml 전까지 apply 할 때마다 나옵니다(항목이 넷 → 셋).
+**막히면** — Warning 은 Pod Security 가 알려만 주는 것(만들어짐) · secure.yaml 전까지 apply 할 때마다 나옴(항목이 넷 → 셋).
 
 ### ③ 고장 17 — 읽기 전용 파일시스템
 
@@ -543,13 +569,13 @@ deployment.apps/secure configured                  ← Warning 줄이 없다 = r
 touch: cannot touch '/x': Read-only file system     ← 앱은 도는데 파일시스템엔 못 씀
 ```
 
-**확인** — 읽기 전용이면 Tomcat 이 /tmp 를 못 써서 죽고(고장 17), /tmp 자리에 emptyDir 볼륨을 붙이면 경고 없이 도는 것을 보면 됩니다.
+**확인** — 읽기 전용이면 Tomcat 이 /tmp 를 못 써서 죽고(고장 17), /tmp 자리에 emptyDir(파드와 같이 생겼다 사라지는 빈 디렉터리)을 붙이면 경고 없이 도는 것을 보면 됩니다.
 
 **막히면** — Terminating 만 보이거나 previous 가 없다면 몇 초 뒤 다시 · 마지막 줄의 exit code 1 은 맞는 결과(쓰기 실패).
 
 ### ④ 고장 18 — 같은 칸만 · 입구까지 막힘
 
-다 같이 host 칸 demo 를 먼저 불러 본 뒤 내 칸에 '같은 칸만' 정책을 걸고, 세 곳에서 다시 불러 봅니다.
+host 칸 demo 를 먼저 불러 본 뒤, 내 칸에 '같은 칸만' 네트워크 정책을 걸고 세 곳에서 다시 불러 봅니다.
 
 ```powershell
 kubectl exec curl -- curl -s -m 3 demo.k8s-study-host/     # host 칸 demo — 그 칸에 정책이 걸리기 전에 먼저
@@ -568,7 +594,7 @@ kubectl exec curl -- curl -s -m 3 demo.k8s-study-host/     # host 칸도 걸었�
 브라우저:  30초쯤 돌다가 Gateway Timeout             ← 입구도 다른 칸이라 막힘 (기다리지 말고 ⑤ 로)
 ```
 
-**확인** — 정책을 건 칸에는 같은 칸 파드만 닿고, 옆 칸 · 입구에서 오는 것은 응답 없이 막히는 것(고장 18)을 보면 됩니다.
+**확인** — 네트워크 정책(파드로 들어오는 연결을 고르는 규칙)을 건 칸에는 같은 칸 파드만 닿고, 옆 칸 · 입구에서 오는 것은 응답 없이 막히는 것(고장 18)을 보면 됩니다.
 
 **막히면** — 첫 줄부터 응답이 없으면 host 칸에 이미 정책(그대로 진행) · 그 뒤에도 열리면 아직 안 건 것 · 내 demo 도 막히면 podSelector 확인.
 
@@ -598,9 +624,9 @@ command terminated with exit code 28          ← 옆 칸 curl 은 그대로 막
 
 **막히면** — 브라우저가 그대로면 몇 초 뒤 다시 · 내 주소는 kubectl get ingress 의 HOSTS.
 
-### 정리 — 쉬는 시간 전에
+### 정리 — 종합 실습 전에
 
-secure 와 정책 둘을 지웁니다. 종합 실습은 dev demo · curl 만 있는 칸에서 합니다.
+secure 와 네트워크 정책 둘을 지우고, 브라우저에 Gitea · Argo CD · Grafana 탭 셋을 열어 둡니다.
 
 ```powershell
 kubectl delete deploy secure
@@ -616,41 +642,15 @@ NAME                   READY   UP-TO-DATE   AVAILABLE   AGE
 deployment.apps/demo   2/2     2            2           1h      ← Argo CD 가 맡은 dev 만 · 정책 없음
 ```
 
-**확인** — demo 2/2 만 남고 정책이 없으면 됩니다. 현업이면 정책은 남겨 두는 쪽입니다.
+**확인** — demo 2/2 만 남고 정책이 없으면 됩니다(demo-prod 는 Rollout 이라 이 목록엔 없음). 현업이면 정책은 남겨 두는 쪽입니다.
 
 ---
 
 ## 실습 18. 종합 실습 — 커밋부터 분석까지 — `labs/18-final`
 
-커밋 한 줄이 dev 를 거쳐 prod 까지 가는 길을 한 번에 이어 봅니다. 바꾸는 건 Gitea 의 값 파일 둘(`values-dev.yaml` · `values-prod.yaml`)뿐이고 명령은 보기와 promote 한 번뿐입니다. dev 는 커밋만 하면 저절로, prod 는 커밋 뒤 Argo CD 에서 수동 SYNC(승인)합니다. prod 는 Rollout 이라 25% 에서 일시정지하고, 백그라운드 분석이 20초마다 새 버전 파드가 다시 시작한 횟수를 묻습니다.
+커밋 한 줄이 dev 를 거쳐 prod 까지 가는 길을 한 번에 이어 봅니다. 바꾸는 건 Gitea 의 값 파일 둘(`values-dev.yaml` · `values-prod.yaml`)뿐이고 명령은 보기와 promote 한 번뿐입니다. prod 는 실습 15 ⑥ 에서 이미 동기화해 두었으니 Rollout `demo-prod` 1.0 × 4 로 떠 있습니다(아직이면 Argo CD 에서 내 `-prod` 앱의 SYNC 버튼부터). dev 는 커밋만 하면 저절로 바뀝니다(자동 동기화). prod 는 dev 에서 확인한 버전을 prod 값 파일로 올리는 커밋(**승격**) 뒤, SYNC 버튼으로 수동 동기화합니다(운영 **승인**). prod 는 Rollout 이라 25% 에서 일시정지하고(Argo CD 화면에서는 `Suspended`), **백그라운드 분석**(업데이트가 끝날 때까지 단계와 상관없이 뒤에서 계속 도는 분석)이 20초마다 새 버전 파드의 다시 시작 수를 묻습니다. 한 번이라도 1 이상이면 분석이 실패하고 Rollout 이 저절로 abort 합니다(⑤ 고장 19).
 
-### ① prod 첫 SYNC — Rollout 으로
-
-Argo CD 에서 내 -prod 앱을 SYNC 하고, prod 는 디플로이먼트가 아니라 Rollout 으로 뜬 것을 봅니다.
-
-```powershell
-# Argo CD → 내 -prod 앱 → SYNC → SYNCHRONIZE
-kubectl argo rollouts get rollout demo-prod          # Healthy · 1.0 × 4
-kubectl get ingress demo-prod                        # HOSTS 의 prod 주소를 브라우저에
-```
-
-나와야 할 화면 (예시)
-
-```text
-PS> kubectl argo rollouts get rollout demo-prod
-Status:          ✔ Healthy          Step: 4/4     SetWeight: 100
-Images:          …/demo-app:1.0 (stable)                 ← 파드 넷
-PS> kubectl get ingress demo-prod
-demo-prod   traefik   prod.user1.54-116-91-235.sslip.io   …   80   1m
-Argo CD
-user1-prod   ♥ Healthy   ✓ Synced     리소스 트리: rollout demo-prod · analysistemplate · svc · ing
-```
-
-**확인** — 같은 차트 · 다른 값 파일로 prod 는 Rollout 4개가 되고, prod 주소에 version : 1.0 이 나오면 됩니다.
-
-**막히면** — 처음 뜨는 Rollout 은 단계 없이 바로 100% · 파드 넷이 뜨는 데 1분 안팎.
-
-### ② dev 먼저 2.0 — 커밋만으로
+### ① dev 먼저 2.0 — 커밋만으로
 
 values-dev.yaml 의 버전을 2.0 으로 커밋합니다. SYNC 는 누르지 않습니다(dev 는 자동 동기화).
 
@@ -666,21 +666,21 @@ kubectl exec curl -- curl -s demo/
 PS> kubectl exec curl -- curl -s demo/
 version  : 2.0      ← dev 는 커밋만으로 (실습 14 ⑤ 에서 켠 자동 동기화)
 Argo CD
-user1-demo   ✓ Synced to main (8c1d2e0)          user1-prod   ✓ Synced (그대로 1.0)
+user1-demo   ✓ Synced to main (8c1d2e0)          user1-prod   ✓ Synced (실습 15 ⑥ 그대로 1.0)
 ```
 
 **확인** — dev 는 커밋하고 30초~1분 안에 바뀌기 시작해 1분 안팎에 2.0, prod 는 그대로 1.0 이면 됩니다 — 같은 저장소라도 앱마다 값 파일 · 동기화 방식이 다릅니다.
 
-**막히면** — dev 가 그대로면 실습 14 ⑤ 의 자동 동기화가 꺼진 것 → 내 -demo 앱에서 SYNC.
+**막히면** — dev 가 그대로면 실습 14 ⑤ 의 자동 동기화가 꺼진 것 → 내 -demo 앱에서 SYNC 버튼.
 
-### ③ 같은 버전을 prod 로 — 25%
+### ② 같은 버전을 prod 로 — 25%
 
-탭 ① 에 prod 지켜보기를 켜고, values-prod.yaml 의 버전을 2.0 으로 커밋해 수동 SYNC 합니다.
+탭 ① 에 prod 지켜보기를 켜고, values-prod.yaml 의 버전을 2.0 으로 커밋한 뒤 수동 동기화합니다.
 
 ```powershell
 kubectl exec -it curl -- sh -c 'while true; do curl -sm1 demo-prod/ | grep ver || echo FAIL; sleep 1; done'
 # Gitea → app/values-prod.yaml → tag: "1.0" → "2.0" → 커밋   (dev 에서 본 버전을 옮김 = 승격)
-# Argo CD → 내 -prod 앱 → REFRESH → DIFF → SYNC → SYNCHRONIZE   (prod 는 수동 SYNC = 승인)
+# Argo CD → 내 -prod 앱 → REFRESH → DIFF → SYNC → SYNCHRONIZE   (prod 는 수동 동기화 = 승인)
 kubectl argo rollouts get rollout demo-prod
 ```
 
@@ -696,19 +696,19 @@ Step:            1/4     SetWeight: 25     ActualWeight: 25
 Argo CD:  user1-prod   ॥ Suspended   ✓ Synced     ← 일시정지한 Rollout 은 Suspended
 ```
 
-**확인** — prod 가 25% 에서 일시정지하고(Argo CD 는 Suspended) 백그라운드 분석이 돌며, 탭 ① 에 1.0 · 2.0 이 섞이면 됩니다.
+**확인** — prod 가 25% 에서 일시정지하고(Argo CD 는 Suspended), 백그라운드 분석(업데이트가 끝날 때까지 뒤에서 계속 도는 분석)이 돌며, 탭 ① 에 1.0 · 2.0 이 섞이면 됩니다.
 
 **막히면** — SYNC 뒤에도 1.0 만이면 DIFF 에 image 줄(…:2.0)이 있었는지 · tag 의 따옴표를 지우면 :2 가 되어 새 파드가 못 뜸.
 
-### ④ 분석이 보는 숫자 보기
+### ③ 분석이 보는 지표 보기
 
-일시정지한 동안 분석이 보는 숫자를 Grafana 에서 같은 쿼리로 보고, AnalysisRun 을 읽습니다.
+일시정지한 동안 분석이 보는 지표를 Grafana 에서 같은 쿼리로 보고, AnalysisRun 을 읽습니다.
 
 ```powershell
 # Grafana 왼쪽 메뉴 Explore → 데이터 소스 Prometheus → Code 입력란에 한 줄 → Run query
 kube_pod_container_status_restarts_total{namespace=~"k8s-study-.*", pod=~"demo-prod-.*"}
 kubectl get analysisrun
-kubectl argo rollouts get rollout demo-prod          # α 줄의 ✔ 숫자 = 통과한 측정 수
+kubectl argo rollouts get rollout demo-prod          # α 줄 ✔ 뒤의 수 = 통과한 측정 수
 ```
 
 나와야 할 화면 (예시)
@@ -722,11 +722,11 @@ NAME                       STATUS    AGE
 demo-prod-6ff9dfbcd8-2     Running   2m     ← 20초마다 묻는 중 (끝은 업데이트가 끝날 때)
 ```
 
-**확인** — 분석이 보는 숫자(새 버전 파드가 다시 시작한 횟수)를 내 눈으로도 보고, 지금 0 이라 분석이 Running(통과 중)이면 됩니다.
+**확인** — 분석이 보는 지표(새 버전 파드의 다시 시작 수)를 내 눈으로도 보고, 지금 0 이라 분석이 Running(통과 중)이면 됩니다.
 
 **막히면** — Explore 가 Builder 면 Code · No data 면 시간 범위를 Last 15 minutes.
 
-### ⑤ promote — prod 도 2.0
+### ④ promote — prod 도 2.0
 
 새 버전을 봤으니 promote 합니다. 50% → 30초 → 100% 와 분석이 끝나는 것을 봅니다.
 
@@ -740,16 +740,16 @@ kubectl get analysisrun
 
 ```text
 rollout 'demo-prod' promoted
-Step: 2/4 (SetWeight 50) → 3/4 (30초) → 4/4      ← 앞 숫자 = 마친 단계 수
+Step: 2/4 (SetWeight 50) → 3/4 (30초) → 4/4      ← 앞의 2 · 3 · 4 = 마친 단계 수
 Status:          ✔ Healthy      ← 2.0 × 4 가 이제 stable
 demo-prod-6ff9dfbcd8-2     Successful   4m     ← 업데이트가 끝나 분석도 끝
 ```
 
 **확인** — Healthy · 탭 ① 이 2.0 만 · AnalysisRun 이 Successful 이면 됩니다. dev → prod 한 바퀴가 끝났습니다.
 
-### ⑥ 고장 19 — 분석이 멈춘 카나리
+### ⑤ 고장 19 — 분석이 abort 한 카나리
 
-prod 값의 포트를 9090 으로 잘못 커밋 · SYNC 하고 누가 멈추는지 봅니다. abort 는 누르지 않습니다.
+prod 포트를 9090 으로 잘못 커밋하고 SYNC 를 눌러, 누가 abort 하는지 봅니다(우리는 안 누름).
 
 ```powershell
 # Gitea → app/values-prod.yaml → serverPort: "8080" → "9090" → 커밋
@@ -769,13 +769,13 @@ Status:   ✖ Degraded    Message: RolloutAborted: Rollout aborted update to rev
 탭 ①  version : 2.0 만 · FAIL 없음
 ```
 
-**확인** — 아무도 abort 를 누르지 않았는데 분석이 '다시 시작 1' 을 보고 배포를 멈췄고(고장 19 · 자동 abort), 그동안 이전 버전 2.0 이 일했다고 말할 수 있으면 성공.
+**확인** — 아무도 abort 를 누르지 않았는데 분석이 다시 시작 수 1 을 보고 실패해 저절로 abort 됐고(고장 19), 그동안 이전 버전 2.0 이 일했다고 말할 수 있으면 성공.
 
 **막히면** — 3분이 지나도 그대로면 kubectl describe analysisrun · Argo CD 는 Synced 인데 Degraded — git 대로 맞췄지만 앱은 비정상.
 
-### ⑦ git revert — 기록이 남는다
+### ⑥ git revert — 기록이 남는다
 
-9090 커밋을 Revert 해서 SYNC 하고, 오늘 한 일이 어디에 남았는지 봅니다.
+9090 커밋을 Revert 하고 SYNC 를 누른 뒤, 오늘 한 일이 어디에 남았는지 봅니다.
 
 ```powershell
 # Gitea → 커밋 목록 → 9090 커밋 → 작업 ▾ → Revert → 변경 내용을 커밋
@@ -824,15 +824,15 @@ pod/curl   1/1   Running   0   20d   (demo 둘 · demo-prod 넷)
 
 | 보이는 것 | 뜻 | 먼저 볼 곳 |
 |---|---|---|
-| Argo CD `OutOfSync` | git 과 클러스터가 다름 (커밋했는데 아직 안 맞춤 · 누가 손으로 고침) | DIFF · 자동 동기화가 꺼져 있으면 SYNC |
+| Argo CD `OutOfSync` | git 과 클러스터가 다름 (커밋했는데 아직 동기화 전 · 누가 손으로 고침) | DIFF · 자동 동기화가 꺼져 있으면 SYNC 버튼 |
 | Argo CD `Synced` 인데 `Degraded` | git 대로 맞췄는데 앱은 비정상 | 리소스 트리에서 파드 → EVENTS · LOGS (1~3회차 순서) · 고칠 땐 Revert 커밋 |
 | Argo CD `Suspended` | Rollout 이 단계 사이에서 일시정지하고 기다림 (고장 아님) | `kubectl argo rollouts get rollout` → promote 또는 abort |
 | Rollout `Degraded` · `RolloutAborted` | 분석이 실패했거나 사람이 abort (분석이면 Message 에 `Background analysis …` 가 붙음) | `kubectl describe analysisrun` 의 Message · 새 버전 파드의 describe |
 | `Error from server (Forbidden)` | 권한 없음 (RBAC) | 문구의 User · 동사 · 자원 · API 그룹 · 칸 — `kubectl auth can-i` |
 | `CreateContainerConfigError` | 컨테이너 설정이 맞지 않음 — 예: root 금지인데 이미지가 root | `kubectl describe pod` 맨 아래 Events |
 | `Error` · `CrashLoopBackOff` + 로그 `Read-only file system` | 읽기 전용 파일시스템인데 앱이 쓸 곳이 없음 | `kubectl logs --previous` 의 Caused by 줄 → 그 자리에 emptyDir |
-| 연결이 시간 초과 (`exit code 28`) | 네트워크 정책이 막음 (응답 없음) | `kubectl get networkpolicy` · 보내는 쪽이 어느 칸인지 |
-| `Warning: would violate PodSecurity` | 칸의 restricted 기준에 빠진 줄 (경고만 · 막지 않음) | 문구가 알려 주는 securityContext 줄 |
+| 응답 없음(타임아웃 · `exit code 28`) | 네트워크 정책이 막음 (거절이 아니라 응답이 안 옴) | `kubectl get networkpolicy` · 보내는 쪽이 어느 칸인지 |
+| `Warning: would violate PodSecurity` | Pod Security 의 restricted 기준에 빠진 줄 (경고만 · 막지 않음) | 문구가 알려 주는 securityContext 줄 |
 
 ## 끝나고
 

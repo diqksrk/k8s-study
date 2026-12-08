@@ -1,5 +1,5 @@
 # 실습 14. git 저장소(Gitea)의 app/values-dev.yaml 과 같은 내용 — 참고용 사본. 고치는 것은 브라우저의 Gitea 에서
-# dev 환경의 값 (Argo CD 의 내 앱 -demo). 실습 14 · 종합 실습 ② 에서 고치는 파일
+# dev 환경의 값 (Argo CD 의 내 앱 -demo). 실습 14 · 종합 실습 ① 에서 고치는 파일
 image:
   tag: "1.0"         # 버전 — 고칠 때 따옴표는 그대로 ("2.0")
 replicaCount: 2      # 파드 수

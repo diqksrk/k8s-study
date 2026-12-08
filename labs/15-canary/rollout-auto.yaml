@@ -1,4 +1,4 @@
-# 실습 15 ⑤. 지표가 넘긴다 — rollout.yaml 과 같은 canary 에 인라인 분석(단계 안)을 넣었다. 지표가 통과하면 자동으로 promote
+# 실습 15 ⑤. 단계 분석으로 자동 promote — rollout.yaml 과 같은 canary 에 단계 분석(카나리 단계 사이에 끼운 분석)을 넣었다. 분석이 통과하면 자동으로 promote
 # 버전은 1.0 (지금 2.0 에서 이전 버전으로 가는 것도 새 버전처럼 단계를 처음부터 다 거친다). AnalysisTemplate 은 analysis.yaml
 apiVersion: argoproj.io/v1alpha1
 kind: Rollout
@@ -13,7 +13,7 @@ spec:
     canary:
       steps:
         - setWeight: 25                # 4개 중 1개를 새 버전으로
-        - analysis:                    # 인라인 분석 — analysis.yaml 을 세 번 묻고 통과하면 다음으로 (사람 대신 지표가 promote)
+        - analysis:                    # 단계 분석 — analysis.yaml 대로 세 번 묻고 통과하면 다음 단계로 (사람 대신 자동 promote)
             templates:
               - templateName: canary-restarts
             args:
@@ -60,7 +60,7 @@ metadata:
   name: canary
 spec:
   selector:
-    app: canary                        # 이전 버전 · 새 버전 파드를 모두 명단에 넣는다 → 파드 수만큼 나눠 받는다
+    app: canary                        # 이전 버전 · 새 버전 파드를 모두 엔드포인트에 넣는다 → 파드 수만큼 나눠 받는다
   ports:
     - port: 80
       targetPort: 8080

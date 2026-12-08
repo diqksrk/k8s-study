@@ -1,4 +1,4 @@
-# 실습 17 ③. 다 갖춘 꼴 — /tmp 만 쓸 수 있게 emptyDir 를 붙이고, restricted 가 요구하는 줄을 채웠다 → 경고 없음
+# 실습 17 ③. 다 갖춘 설정 — /tmp 만 쓸 수 있게 emptyDir 를 붙이고, restricted 가 요구하는 줄을 채웠다 → 경고 없음
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -6,7 +6,7 @@ metadata:
 spec:
   replicas: 1
   strategy:
-    type: Recreate                     # 옛 파드를 먼저 내리고 새 파드를 띄운다 — 파드가 늘 하나만 보이게
+    type: Recreate                     # 이전 파드를 먼저 내리고 새 파드를 띄운다 — 파드가 늘 하나만 보이게
   selector:
     matchLabels:
       app: secure
@@ -39,10 +39,10 @@ spec:
             capabilities:
               drop: ["ALL"]                    # capability(root 권한을 나눈 단위)를 모두 뺀다
             seccompProfile:
-              type: RuntimeDefault             # 위험한 시스템 호출을 막는 기본 목록
+              type: RuntimeDefault             # 위험한 시스템 콜을 막는 기본 목록
           volumeMounts:
             - name: tmp
               mountPath: /tmp                  # 여기만 쓸 수 있다 (파드가 지워지면 같이 지워짐)
       volumes:
         - name: tmp
-          emptyDir: {}
+          emptyDir: {}                         # 파드와 같이 생기고 사라지는 빈 디렉터리

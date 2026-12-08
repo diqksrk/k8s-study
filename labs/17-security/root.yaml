@@ -1,4 +1,4 @@
-# 실습 17 ②. root 로 도는 demo — securityContext 가 없다. 칸에 걸린 'restricted 경고' 가 apply 때 무엇이 빠졌는지 알려 준다
+# 실습 17 ②. root 로 도는 demo — securityContext 가 없다. 칸에 Pod Security 경고(warn=restricted)가 걸려 있어 apply 때 빠진 줄이 Warning 으로 나온다
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -6,7 +6,7 @@ metadata:
 spec:
   replicas: 1
   strategy:
-    type: Recreate                     # 옛 파드를 먼저 내리고 새 파드를 띄운다 — 파드가 늘 하나만 보이게
+    type: Recreate                     # 이전 파드를 먼저 내리고 새 파드를 띄운다 — 파드가 늘 하나만 보이게
   selector:
     matchLabels:
       app: secure
